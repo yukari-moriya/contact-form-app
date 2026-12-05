@@ -7,6 +7,9 @@
 - 全テストが通ること。`sail artisan test --coverage` のカバレッジ 70% 超を目指す。
 - テスト用 DB は MySQL の `testing` データベース（Sail が自動で作る。`phpunit.xml` 設定済み）。DB を使うテストは `RefreshDatabase` を使う。
 - 単体テストのうち、バリデーションとモデルのテストは `exists` / `unique` やリレーションで DB を使うので、`Tests\TestCase` を継承する。
+- `sail artisan make:test --unit` で作ると基底クラスが `PHPUnit\Framework\TestCase` になる。DB を使うテストは、作ったあとに `Tests\TestCase` に書き換える。
+- テストのメソッド名は、英語の `test_` + snake_case にする（例: `test_category_has_many_contacts`）。
+- モデルのリレーションは、`load()` / `with()` で読んでから `$model->relation` を使って確かめる。`preventLazyLoading` が有効なので、先読みしないと例外になる。
 - 機能テストでは `withoutVite()` を使い、ビルド済みのファイルがなくても動くようにする。
 - カバレッジは Sail のイメージに入っている PCOV で測る。`.env` の変更は要らない（D22）。
 - `UpdateTagRequest` の単体テストでは、ルートパラメーター `tag` をテスト側で設定する。

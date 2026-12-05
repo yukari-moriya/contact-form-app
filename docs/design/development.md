@@ -264,6 +264,6 @@ Laravel の標準命名規則に従う（書式は PSR-12、クラス・メソ�
 
 - `sail bin pint --test` が「No fixable issues were found」になる。
 - `sail artisan test` がすべて通る。
-- テーブル定義が [database.md](database.md) の「テーブル定義」と一致している。
+- テーブル定義が [database.md](database.md) の「テーブル定義」と一致している。確かめるには、`sail artisan tinker` で `Schema::getColumns('<テーブル名>')`、`Schema::getIndexes('<テーブル名>')`、`Schema::getForeignKeys('<テーブル名>')` を見る（この環境では `sail artisan db:table` が何も出力しなかった）。
 - ER 図を README と、スプレッドシートのテーブル仕様書の ER 図欄に貼った。
 - 提出は LMS のテスト一覧画面から行う。
