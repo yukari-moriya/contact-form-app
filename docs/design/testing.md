@@ -8,7 +8,7 @@
 - テスト用 DB は MySQL の `testing` データベース（Sail が自動で作る。`phpunit.xml` 設定済み）。DB を使うテストは `RefreshDatabase` を使う。
 - 単体テストのうち、バリデーションとモデルのテストは `exists` / `unique` やリレーションで DB を使うので、`Tests\TestCase` を継承する。
 - 機能テストでは `withoutVite()` を使い、ビルド済みのファイルがなくても動くようにする。
-- カバレッジの計測には Xdebug が要る（`.env` の `SAIL_XDEBUG_MODE`、[development.md](development.md) の「設定値」）。
+- カバレッジは Sail のイメージに入っている PCOV で測る。`.env` の変更は要らない（D22）。
 - `UpdateTagRequest` の単体テストでは、ルートパラメーター `tag` をテスト側で設定する。
 - エクスポートと API のテストは今回作らない（D6）。
 

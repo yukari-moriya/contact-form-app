@@ -231,7 +231,8 @@ sequenceDiagram
 |---|---|
 | 有効な機能 | `config/fortify.php` の `features` は `Features::registration()` だけ。パスワード再設定、メール確認、プロフィール更新、パスワード更新、2段階認証は使わない |
 | ビュー | `FortifyServiceProvider::boot()` で `Fortify::loginView()` に `auth.login`、`Fortify::registerView()` に `auth.register` を指定 |
-| ログイン後・登録後の遷移先 | `RouteServiceProvider::HOME` を `/admin` にする（Fortify の `home` が参照） |
+| ログイン後・登録後の遷移先 | `config/fortify.php` の `home` を `/admin` にする |
+| ログイン中に `/login`・`/register` を開いたときの遷移先 | `RouteServiceProvider::HOME` を `/admin` にする（`RedirectIfAuthenticated` が参照） |
 | ログアウト後の遷移先 | `config/fortify.php` に `'redirects' => ['logout' => '/login']` を追加（D13） |
 | ログイン回数制限 | 1分に5回。`fortify:install` が生成する `FortifyServiceProvider` の `RateLimiter::for('login', ...)` をそのまま使う |
 

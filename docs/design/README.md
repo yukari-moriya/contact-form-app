@@ -79,6 +79,7 @@
 | | `config/app.php` | [development.md](development.md) の「設定値」 | 変更 |
 | DB | マイグレーション4つ、シーダー4つと `DatabaseSeeder`、ファクトリー3つ | [database.md](database.md) | 新規・変更 |
 | 言語 | `lang/ja/auth.php`、`lang/ja/validation.php` | [validation.md](validation.md) の「日本語化」 | 新規 |
+| | `lang/en/*` | `lang:publish` で出たものを英語のフォールバックとして残す | 新規 |
 | ビルド・環境 | `vite.config.js`、`compose.yaml`、`.env.example` | [development.md](development.md) | 変更 |
 | テスト | [testing.md](testing.md) の「テスト一覧」の各ファイル | | 新規 |
 | 削除 | Fortify が生成する使わない Action（`ResetUserPassword`、`UpdateUserPassword`、`UpdateUserProfileInformation`、`PasswordValidationRules`）と `FortifyServiceProvider` 内のその登録、2段階認証用マイグレーション（`add_two_factor_columns_to_users_table`）、`tests/Unit/ExampleTest.php`、`tests/Feature/ExampleTest.php`、提供リポジトリのクローン（`Preparedblade-ConfirmationTest-ContactForm/`） | | 削除 |
@@ -115,3 +116,6 @@
 | D17 | 検索結果は新しい順に並べる | 一覧の並び順の指定がないため。エクスポートの「新着順」に合わせた |
 | D18 | エラーページ（404・419・500）は作らず、Laravel 標準のままにする | エラー用の Blade は提供されておらず、フロントエンドは課題の範囲外のため |
 | D19 | 電話番号は連結後の `tel` を仕様どおり検証し、3つの枠ごとの桁数はチェックしない | 3つの枠は見た目だけで、仕様のルール（ハイフンなし10〜11桁）で十分なため |
+| D20 | `ContactFactory` は作成日時を過去30日のランダムな日時にする | 全件が同じ日時だと、日付検索と新しい順の並びを確かめられないため |
+| D21 | `main` へのマージは GitHub の PR で行い、本文に `Closes #<Issue番号>` を書く | マージで Issue が自動で閉じ、Issue と変更の対応が GitHub に残るため |
+| D22 | `.env` は初期構築の DB 設定から変えない。カバレッジは Xdebug ではなく PCOV で測る | Sail のイメージに PCOV が入っていて最初から有効なため。`.env` は秘密情報を含むので、Claude Code からは読み書きしないため |

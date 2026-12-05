@@ -175,5 +175,6 @@ erDiagram
 | `address` | 都道府県＋市区町村＋番地 |
 | `building` | 建物名。ときどき `null` にする |
 | `detail` | `fake()->realText(120)`（120文字以内） |
+| `created_at` / `updated_at` | 過去30日のランダムな日時（2つは同じ値）。日付検索と新しい順の並びを確かめられるようにするため（D20） |
 
 - テストで使うため、`CategoryFactory`、`TagFactory` も作る（`UserFactory` は既存）。`TagFactory` の `name` は重複しないようにする。

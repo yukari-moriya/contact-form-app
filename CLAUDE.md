@@ -7,7 +7,7 @@ COACHTECH お問い合わせフォーム（FashionablyLate）。Laravel 10 / PHP
 
 | 作業 | 読むファイル |
 |---|---|
-| 全体像・決定事項（D1〜D19） | `docs/design/README.md` |
+| 全体像・決定事項（D1〜D22） | `docs/design/README.md` |
 | 環境構築・コーディング規約・Git | `docs/design/development.md` |
 | ルート・コントローラー・認証 | `docs/design/screens.md` |
 | FormRequest・エラーメッセージ | `docs/design/validation.md` |
@@ -42,7 +42,8 @@ COACHTECH お問い合わせフォーム（FashionablyLate）。Laravel 10 / PHP
 ## Git
 
 - 設計書（`docs/`）と `CLAUDE.md` の変更は main に直接コミットする。
-- 実装は Issue ごとにブランチを作り、main にマージする。ブランチ名は `feature/<Issue番号>-<内容>`（例: `feature/3-contact-form`）。
+- 実装は Issue ごとにブランチを作る。ブランチ名は `feature/<Issue番号>-<内容>`（例: `feature/3-contact-form`）。
+- main へのマージは GitHub の PR で行う。PR の本文に `Closes #<Issue番号>` を書く。
 - コミットメッセージは `feat:` / `fix:` / `test:` / `docs:` / `chore:` のあとに、何をしたかを日本語で書く。
 - コミット前に `sail bin pint` を実行する。テストがあれば `sail artisan test` も通しておく。
-- push とマージは、ユーザーに言われたときだけ行う。
+- push・PR の作成・マージは、ユーザーに言われたときだけ行う。

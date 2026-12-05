@@ -154,7 +154,7 @@ sail artisan migrate:fresh --seed
 2. Fortify を入れる: `sail composer require laravel/fortify` → `sail artisan fortify:install`
 3. 使わないファイルを削除する（一覧は [README.md](README.md) の「モジュール構成」）。
 4. `sail artisan lang:publish` で英語の言語ファイルを出し、日本語版を作る（[validation.md](validation.md) の「日本語化」）。
-5. 下の「設定値」のとおり、`config/app.php`、`vite.config.js`、`.env` を変更する。
+5. 下の「設定値」のとおり、`config/app.php`、`vite.config.js`、`.env.example` を変更する。`.env` は初期構築手順 3 の DB 設定のまま変えない（D22）。
 
 ### 設定値
 
@@ -165,7 +165,7 @@ sail artisan migrate:fresh --seed
 | ファイル | キー | 値 |
 |---|---|---|
 | `.env` | `DB_*` | 初期構築手順 3 のとおり |
-| `.env` | `SAIL_XDEBUG_MODE` | `develop,debug,coverage`（テストカバレッジ計測のため） |
+| `.env.example` | `DB_*` | 初期構築手順 3 と同じ値（clone した人が `cp .env.example .env` だけで動かせるようにするため） |
 | `config/app.php` | `timezone` | `Asia/Tokyo`（管理画面の日付検索の基準） |
 | `config/app.php` | `locale` | `ja` |
 | `config/app.php` | `faker_locale` | `ja_JP` |
@@ -234,7 +234,8 @@ Laravel の標準命名規則に従う（書式は PSR-12、クラス・メソ�
 
 ## Git 運用
 
-- `main` ブランチに加え、機能（Issue）ごとにブランチを作り、`main` にマージする。
+- `main` ブランチに加え、Issue ごとにブランチを作る。ブランチ名は `feature/<Issue番号>-<内容>`（例: `feature/3-contact-form`）。
+- `main` へのマージは GitHub の PR で行う。PR の本文に `Closes #<Issue番号>` を書き、マージで Issue が閉じるようにする（D21）。
 - 設計書（`docs/`）の変更は `main` に直接コミットする。
 - コミットメッセージは「何をしたか」が分かるように書く。先頭に種類を付ける。
   - 例: `feat: お問い合わせ一覧画面を実装`、`fix: タグ更新時の重複チェックを修正`、`test: タグ管理の機能テストを追加`、`docs: 設計書を更新`、`chore: Pint を適用`
@@ -252,7 +253,7 @@ Laravel の標準命名規則に従う（書式は PSR-12、クラス・メソ�
 | プロジェクト名 | COACHTECH お問い合わせフォーム（FashionablyLate） |
 | 概要 | 目的と、実装した機能の概要 |
 | ER 図 | [database.md](database.md) の Mermaid をそのまま載せる。1対多・多対多の関係が正しく描けていること |
-| 環境構築手順 | リポジトリを clone した人が誰でも構築できるように書く（clone → Docker で `composer install` → `.env` 作成 → `sail up -d` → `key:generate` → `migrate --seed` → `npm install` → `npm run dev`）。ログイン用アカウント（`test@example.com` / `password`）も書く |
+| 環境構築手順 | リポジトリを clone した人が誰でも構築できるように書く（clone → Docker で `composer install` → `cp .env.example .env` → `sail up -d` → `key:generate` → `migrate --seed` → `npm install` → `npm run dev`）。ログイン用アカウント（`test@example.com` / `password`）も書く |
 | 使用技術 | PHP 8.2、Laravel 10、MySQL 8.0、Laravel Fortify、Docker / Laravel Sail、phpMyAdmin、Vite、Tailwind CSS、Alpine.js、Nginx（本番環境を想定。開発環境は Laravel Sail） |
 | 開発環境 URL | お問い合わせフォーム `http://localhost/`、管理画面 `http://localhost/admin`、管理者登録 `http://localhost/register`、phpMyAdmin `http://localhost:8080` |
 | API エンドポイント一覧 | API を実装したときに追記する |

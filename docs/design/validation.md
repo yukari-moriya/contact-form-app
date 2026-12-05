@@ -67,7 +67,7 @@
 
 ## 日本語化
 
-- `lang/ja/auth.php`（`failed`、`throttle`）と `lang/ja/validation.php`（上の表にないルールの汎用メッセージ）は、`sail artisan lang:publish` で出した英語版をもとに自分で作る。
+- `lang/ja/auth.php`（`failed`、`throttle`）と `lang/ja/validation.php`（上の表にないルールの汎用メッセージ）は、`sail artisan lang:publish` で出した英語版をもとに自分で作る。出てきた `lang/en` は英語のフォールバックとして残す。
 - `laravel-lang/*` などの外部翻訳パッケージは入れない。2026年5月に同系のパッケージがサプライチェーン攻撃でマルウェア配布に悪用されたため、課題の環境構築手順で禁止されている。
 - `lang/ja/pagination.php` と `lang/ja.json` は作らない（D16）。デザインのとおり、ページ送りは「« Previous / Next »」、ヘッダーのボタンは「login / register」の英語表記のままにするため。
 
