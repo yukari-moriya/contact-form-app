@@ -55,4 +55,4 @@ COACHTECH お問い合わせフォーム（FashionablyLate）。Laravel 10 / PHP
 - PR がマージされたら、main を pull してマージ済みのローカルブランチを消し、Issue の「やること」「完了条件」のチェックボックスにチェックを付ける。
 - コミットメッセージは `feat:` / `fix:` / `test:` / `docs:` / `chore:` のあとに、何をしたかを日本語で書く。
 - コミット前に `sail bin pint` を実行する。テストがあれば `sail artisan test` も通しておく。
-- push・PR の作成・マージは、ユーザーに言われたときだけ行う。
+- push・PR の作成・マージは、ユーザーに言われたときだけ行う。PR は、本文を見せて承認をもらってから作る（`open-pr`）。
