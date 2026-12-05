@@ -1,0 +1,48 @@
+# CLAUDE.md
+
+COACHTECH お問い合わせフォーム（FashionablyLate）。Laravel 10 / PHP 8.2 / MySQL 8.0 / Laravel Sail。
+仕様と設計はすべて `docs/design/` にある。実装の前に該当するファイルを読み、設計どおりに作る。
+
+## 設計書
+
+| 作業 | 読むファイル |
+|---|---|
+| 全体像・決定事項（D1〜D19） | `docs/design/README.md` |
+| 環境構築・コーディング規約・Git | `docs/design/development.md` |
+| ルート・コントローラー・認証 | `docs/design/screens.md` |
+| FormRequest・エラーメッセージ | `docs/design/validation.md` |
+| マイグレーション・モデル・シーダー | `docs/design/database.md` |
+| テスト | `docs/design/testing.md` |
+
+- 設計と違う実装が必要になったら、実装する前にユーザーに相談する。決まったら設計書を先に直す。
+
+## コマンド
+
+ホストには PHP がない。PHP・Composer・npm はすべて Sail 経由で実行する。
+
+- 起動: `./vendor/bin/sail up -d`
+- テスト: `./vendor/bin/sail artisan test`（カバレッジ付き: `--coverage`）
+- 整形: `./vendor/bin/sail bin pint`（確認だけ: `--test`）
+- DB の作り直し: `./vendor/bin/sail artisan migrate:fresh --seed`
+- Vite: `./vendor/bin/sail npm run dev`
+
+## 守ること
+
+- `resources/`（Blade・JS・CSS）は提供物なので変更しない。
+- バリデーションは必ず FormRequest に書く。メッセージは `messages()` に日本語で書く。
+- DB 操作は Eloquent だけ（`DB::table()` や生 SQL は使わない）。一覧と詳細は `with()` / `load()` で先読みする。
+- コントローラーは受け取って返すだけにする。ロジックはモデルに置く（サービスクラスは作らない）。
+- 設定値は `.env` → `config/*.php` → `config()` の順で読む。`env()` は config ファイルの中だけで使う。
+- 使わない `use`・コメントアウトしたコード・使わないファイルを残さない。
+- ローマ字や意味のない名前（`a`、`x`）を使わない。
+- `first_name` は姓、`last_name` は名（D7）。
+- `laravel-lang/*` は入れない。
+- CSV エクスポートと公開 API は作らない（あとで実装する。D6）。
+
+## Git
+
+- 設計書（`docs/`）と `CLAUDE.md` の変更は main に直接コミットする。
+- 実装は Issue ごとにブランチを作り、main にマージする。ブランチ名は `feature/<Issue番号>-<内容>`（例: `feature/3-contact-form`）。
+- コミットメッセージは `feat:` / `fix:` / `test:` / `docs:` / `chore:` のあとに、何をしたかを日本語で書く。
+- コミット前に `sail bin pint` を実行する。テストがあれば `sail artisan test` も通しておく。
+- push とマージは、ユーザーに言われたときだけ行う。
