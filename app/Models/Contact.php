@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Support\Facades\DB;
 
 class Contact extends Model
 {
@@ -35,5 +36,15 @@ class Contact extends Model
     public function tags(): BelongsToMany
     {
         return $this->belongsToMany(Tag::class)->withTimestamps();
+    }
+
+    public static function createWithTags(array $attributes, array $tagIds): Contact
+    {
+        return DB::transaction(function () use ($attributes, $tagIds) {
+            $contact = static::create($attributes);
+            $contact->tags()->sync($tagIds);
+
+            return $contact;
+        });
     }
 }
