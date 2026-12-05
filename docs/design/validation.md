@@ -1,0 +1,87 @@
+# 入力チェックとエラー
+
+[目次に戻る](README.md)
+
+- バリデーションはすべて FormRequest に書き、エラーメッセージは各 FormRequest の `messages()` に日本語で書く。
+- メッセージのうち※印は仕様にないため本書で足したもの（D15）。印のないものは仕様の文言。
+
+## StoreContactRequest（お問い合わせの確認・送信）
+
+| 項目 | ルール | メッセージ |
+|---|---|---|
+| `first_name` | `required` / `string` / `max:255` | 姓を入力してください / ※姓は255文字以内で入力してください |
+| `last_name` | `required` / `string` / `max:255` | 名を入力してください / ※名は255文字以内で入力してください |
+| `gender` | `required` / `integer` / `in:1,2,3` | 性別を選択してください / 性別の値が不正です（`integer`・`in`） |
+| `email` | `required` / `string` / `email` / `max:255` | メールアドレスを入力してください / メールアドレスはメール形式で入力してください / ※メールアドレスは255文字以内で入力してください |
+| `tel` | `required` / `string` / `regex:/^[0-9]{10,11}$/` | 電話番号を入力してください / 電話番号はハイフンなしの10〜11桁で入力してください |
+| `address` | `required` / `string` / `max:255` | 住所を入力してください / ※住所は255文字以内で入力してください |
+| `building` | `nullable` / `string` / `max:255` | ※建物名は255文字以内で入力してください |
+| `category_id` | `required` / `integer` / `exists:categories,id` | お問い合わせの種類を選択してください / 選択されたカテゴリーが存在しません（`integer`・`exists`） |
+| `detail` | `required` / `string` / `max:120` | お問い合わせ内容を入力してください / お問い合わせ内容は120文字以内で入力してください |
+| `tag_ids` | `nullable` / `array` | 選択されたタグが存在しません |
+| `tag_ids.*` | `integer` / `exists:tags,id` | 選択されたタグが存在しません |
+
+- 電話番号は連結後の `tel` だけを検証する。`tel1`〜`tel3` にはルールを付けない（D19）。
+
+## IndexContactRequest（管理画面の検索）
+
+| 項目 | ルール | メッセージ |
+|---|---|---|
+| `keyword` | `nullable` / `string` / `max:255` | ※キーワードは255文字以内で入力してください |
+| `gender` | `nullable` / `integer` / `in:0,1,2,3` | 性別の値が不正です |
+| `category_id` | `nullable` / `integer` / `exists:categories,id` | 選択されたカテゴリーが存在しません |
+| `date` | `nullable` / `date` | ※日付の形式が正しくありません |
+
+- 検証に失敗したら、条件なしの一覧（`admin.index`）に戻す（`$redirectRoute = 'admin.index'`、D14）。Blade に検索エラーの表示箇所はないので、エラーは画面に出ない。
+
+## StoreTagRequest / UpdateTagRequest（タグの追加・更新）
+
+| 項目 | ルール | メッセージ |
+|---|---|---|
+| `name` | `required` / `string` / `max:50` / 重複チェック（下記） | タグ名を入力してください / タグ名は50文字以内で入力してください / そのタグ名は既に使用されています |
+
+- 重複チェック: 追加は `unique:tags,name`、更新は `Rule::unique('tags', 'name')->ignore($this->route('tag'))`。
+- 更新では、自分自身の今の名前のままなら通り、他のタグが使っている名前は拒否する。
+
+## RegisterRequest（管理者登録）
+
+| 項目 | ルール | メッセージ |
+|---|---|---|
+| `name` | `required` / `string` / `max:255` | お名前を入力してください / ※お名前は255文字以内で入力してください |
+| `email` | `required` / `email` / `max:255` / `unique:users,email` | メールアドレスを入力してください / メールアドレスはメール形式で入力してください / ※メールアドレスは255文字以内で入力してください / ※そのメールアドレスは既に登録されています |
+| `password` | `required` / `string` / `min:8` / `confirmed` | パスワードを入力してください / パスワードは8文字以上で入力してください / パスワードと一致しません |
+
+- `password` は Fortify 標準（8文字以上・確認用と一致）と同じ内容。確認用が一致しないエラーは `password` 欄の下に出る。
+
+## LoginRequest（ログイン）
+
+| 項目 | ルール | メッセージ |
+|---|---|---|
+| `email` | `required` / `email` | メールアドレスを入力してください / ※メールアドレスはメール形式で入力してください |
+| `password` | `required` | パスワードを入力してください |
+
+| 状況 | メッセージ | 置き場所 |
+|---|---|---|
+| 認証に失敗したとき | ログイン情報が登録されていません | `lang/ja/auth.php` の `failed` |
+| 1分に5回を超えたとき | ※ログインの試行回数が多すぎます。:seconds 秒後にもう一度お試しください。 | `lang/ja/auth.php` の `throttle` |
+
+## 日本語化
+
+- `lang/ja/auth.php`（`failed`、`throttle`）と `lang/ja/validation.php`（上の表にないルールの汎用メッセージ）は、`sail artisan lang:publish` で出した英語版をもとに自分で作る。
+- `laravel-lang/*` などの外部翻訳パッケージは入れない。2026年5月に同系のパッケージがサプライチェーン攻撃でマルウェア配布に悪用されたため、課題の環境構築手順で禁止されている。
+- `lang/ja/pagination.php` と `lang/ja.json` は作らない（D16）。デザインのとおり、ページ送りは「« Previous / Next »」、ヘッダーのボタンは「login / register」の英語表記のままにするため。
+
+## エラー時の動作
+
+入力チェックで NG、ログイン失敗、未ログインのときの動作は [screens.md](screens.md) の「画面遷移図」。それ以外は次のとおり。
+
+| 状況 | 動作 | 画面 |
+|---|---|---|
+| 検索条件が不正 | 条件なしの `/admin` へ（D14） | エラーは出さない |
+| ログイン済みで `/login`・`/register` に来た | `/admin` へリダイレクト（`RedirectIfAuthenticated` の標準動作） | 管理画面 |
+| ログイン試行が1分に5回を超えた | `/login` へ戻る | メール欄に回数制限のメッセージ |
+| 存在しない ID（`/admin/contacts/999` など） | 404 | Laravel 標準のエラーページ |
+| CSRF トークン切れ（確認ページを長く開いたまま送信など） | 419 | Laravel 標準のエラーページ（Page Expired） |
+| サーバー内部のエラー | 500 | Laravel 標準のエラーページ |
+
+- エラーページは作らず、Laravel 標準（英語表記）のままにする（D18）。

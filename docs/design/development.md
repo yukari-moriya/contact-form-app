@@ -1,0 +1,267 @@
+# 開発環境と規約
+
+[目次に戻る](README.md)
+
+## 開発環境
+
+### 構成
+
+| サービス（`compose.yaml`） | 内容 | URL |
+|---|---|---|
+| `laravel.test` | PHP 8.2（Sail の 8.2 ランタイム）。Web サーバーは Sail 標準 | `http://localhost/` |
+| `mysql` | MySQL 8.0（`mysql/mysql-server:8.0`） | ホストから `localhost:3306` |
+| `phpmyadmin` | phpMyAdmin | `http://localhost:8080` |
+
+### 初期構築手順
+
+COACHTECH が示した次の手順に従い、ほかの方法では構築しない。
+
+**1. Laravel プロジェクトの作成（Laravel 10.x）**
+
+`curl -s "https://laravel.build/..."` は最新版の Laravel を入れてしまうので使わない。
+
+```bash
+docker run --rm \
+    -u "$(id -u):$(id -g)" \
+    -v "$(pwd):/var/www/html" \
+    -w /var/www/html \
+    -e COMPOSER_CACHE_DIR=/tmp/composer_cache \
+    laravelsail/php82-composer:latest \
+    composer create-project laravel/laravel:^10.0 contact-form-app
+```
+
+**2. Laravel Sail のインストール**
+
+```bash
+cd contact-form-app
+
+docker run --rm \
+    -u "$(id -u):$(id -g)" \
+    -v "$(pwd):/var/www/html" \
+    -w /var/www/html \
+    -e COMPOSER_CACHE_DIR=/tmp/composer_cache \
+    laravelsail/php82-composer:latest \
+    composer require laravel/sail --dev
+
+docker run --rm \
+    -u "$(id -u):$(id -g)" \
+    -v "$(pwd):/var/www/html" \
+    -w /var/www/html \
+    -e COMPOSER_CACHE_DIR=/tmp/composer_cache \
+    laravelsail/php82-composer:latest \
+    php artisan sail:install --with=mysql
+```
+
+Apple Silicon の Mac で `sail up -d` が `no matching manifest for linux/arm64/v8` で失敗するときは、`compose.yaml` の `mysql` サービスに `platform: 'linux/amd64'` を足す。
+
+**3. `.env` の DB 設定**
+
+```dotenv
+DB_CONNECTION=mysql
+DB_HOST=mysql
+DB_PORT=3306
+DB_DATABASE=laravel
+DB_USERNAME=sail
+DB_PASSWORD=password
+```
+
+`DB_HOST` は `localhost` や `127.0.0.1` ではなく、Docker のコンテナ名 `mysql` にする。
+
+**4. フロントエンド（Vite・Tailwind CSS）**
+
+`sail npm` を使う前に、Sail を起動しておく（手順 6 の `sail up -d`）。
+
+```bash
+sail npm install
+sail npm install -D tailwindcss@^3.4.0 postcss autoprefixer
+sail npm install alpinejs
+sail npx tailwindcss init -p
+```
+
+`tailwind.config.js` を次のようにする。
+
+```js
+/** @type {import("tailwindcss").Config} */
+export default {
+  content: [
+    "./resources/**/*.blade.php",
+    "./resources/**/*.js",
+    "./resources/**/*.vue",
+  ],
+  theme: {
+    extend: {},
+  },
+  plugins: [],
+}
+```
+
+提供リポジトリ（`https://github.com/coachtech-prepared-file/Preparedblade-ConfirmationTest-ContactForm.git`、main ブランチ）を clone し、プロジェクトの `resources/` を、提供リポジトリの `resources/` と丸ごと入れ替える。
+
+Vite の開発サーバーを起動する。実行したままにしておく。
+
+```bash
+sail npm run dev
+```
+
+**5. phpMyAdmin の追加**
+
+`compose.yaml` の `mysql` サービスのあとに追加する。
+
+```yaml
+    phpmyadmin:
+        image: 'phpmyadmin:latest'
+        ports:
+            - '${FORWARD_PHPMYADMIN_PORT:-8080}:80'
+        environment:
+            PMA_HOST: mysql
+            PMA_USER: '${DB_USERNAME}'
+            PMA_PASSWORD: '${DB_PASSWORD}'
+        networks:
+            - sail
+        depends_on:
+            - mysql
+```
+
+**6. Sail の起動とエイリアス**
+
+```bash
+./vendor/bin/sail up -d
+
+echo "alias sail='[ -f sail ] && bash sail || bash vendor/bin/sail'" >> ~/.zshrc   # bash なら ~/.bashrc
+exec $SHELL
+```
+
+**7. アプリケーションキーの生成**
+
+```bash
+sail artisan key:generate
+```
+
+**8. マイグレーションと初期データ**
+
+```bash
+sail artisan migrate --seed
+# 作り直すとき
+sail artisan migrate:fresh --seed
+```
+
+### このプロジェクトで追加で行うこと
+
+1. `compose.yaml` を変更する（D1）。
+   - `laravel.test`: `build.context` を `./vendor/laravel/sail/runtimes/8.2`、`image` を `sail-8.2/app` にする
+   - `mysql`: `image` を `mysql/mysql-server:8.0` にする
+   - 注意: MySQL 8.4 で作られたデータは 8.0 では読めない。切り替えるときは `sail down -v` でボリュームを消してから `sail up -d` し、`sail artisan migrate --seed` で作り直す
+2. Fortify を入れる: `sail composer require laravel/fortify` → `sail artisan fortify:install`
+3. 使わないファイルを削除する（一覧は [README.md](README.md) の「モジュール構成」）。
+4. `sail artisan lang:publish` で英語の言語ファイルを出し、日本語版を作る（[validation.md](validation.md) の「日本語化」）。
+5. 下の「設定値」のとおり、`config/app.php`、`vite.config.js`、`.env` を変更する。
+
+### 設定値
+
+- DB 接続情報など環境によって変わる値と秘密情報は `.env` に書く。キーを足したら `.env.example` にもキー名だけ足す。
+- `env()` を呼ぶのは `config/*.php` の中だけ。アプリのコードからは `config()` で読む（`config:cache` 後に `env()` が `null` を返すため）。
+- 環境によって変わらないアプリ固有の値は `config/app.php` に直接書く（D11）。
+
+| ファイル | キー | 値 |
+|---|---|---|
+| `.env` | `DB_*` | 初期構築手順 3 のとおり |
+| `.env` | `SAIL_XDEBUG_MODE` | `develop,debug,coverage`（テストカバレッジ計測のため） |
+| `config/app.php` | `timezone` | `Asia/Tokyo`（管理画面の日付検索の基準） |
+| `config/app.php` | `locale` | `ja` |
+| `config/app.php` | `faker_locale` | `ja_JP` |
+| `vite.config.js` | `input` | `resources/js/contact/init.js` を追加（D12） |
+
+---
+
+## コーディング規約
+
+### 命名規則
+
+Laravel の標準命名規則に従う（書式は PSR-12、クラス・メソッドの命名は PSR-1 と Laravel の慣習）。
+
+| 対象 | 形式 | 例 |
+|---|---|---|
+| 変数・メソッド | camelCase | `$tagIds`、`createWithTags()` |
+| クラス | PascalCase | `ContactController` |
+| DB テーブル | snake_case・複数形 | `contacts`、`categories` |
+| DB カラム | snake_case・単数形 | `first_name`、`category_id` |
+| モデル | アッパーキャメル（単数形） | `Contact`、`Category` |
+| コントローラー | アッパーキャメル | `AdminController` |
+| フォームリクエスト | アッパーキャメル | `StoreContactRequest` |
+| マイグレーションファイル | スネークケース | `create_contacts_table` |
+| シーダー | アッパーキャメル | `ContactSeeder` |
+
+- `a`、`x` のような意味のない名前、ローマ字（`okyakusama` など）の名前は使わない。
+- 例外: 中間テーブル `contact_tag` は Laravel の慣習（2つのモデル名の単数形をアルファベット順に並べる）に従い単数形にする（D9）。
+
+### コード整形
+
+- Laravel Pint を使う。`pint.json` は置かず、標準の `laravel` プリセットで整形する。
+- コミット前に `sail bin pint` を実行し、整形済みのコードをコミットする。
+- `sail bin pint --test` で「No fixable issues were found」と表示される状態を保つ。
+
+### コードの清潔さ
+
+- 使わないクラスを `use` しない（Pint の `laravel` プリセットが自動で消す）。
+- コメントアウトしたコードを残さない（Pint では消えないのでレビューで確認する）。
+- 使わないファイルを残さない。
+
+### Eloquent と N+1 対策
+
+- DB 操作は Eloquent で行う。クエリビルダ（`DB::table()`）と生 SQL（`whereRaw()`、`DB::select()` など）は使わない。
+- `DB::transaction()` はトランザクション制御なので使ってよい。`whereDate()` など Eloquent Builder のメソッドも使ってよい。
+- 一覧と詳細では `with()` / `load()` で関連を先読みする。
+- 開発環境では `AppServiceProvider::boot()` で `Model::preventLazyLoading(! app()->isProduction())` を有効にし、先読みの付け忘れを例外で見つける。
+
+### コントローラーの責務とロジックの置き場所
+
+- コントローラーは「FormRequest で検証済みの値を受け取る → モデルを呼ぶ → ビューかリダイレクトを返す」だけにする。
+- 検索条件の組み立ては `Contact::scopeSearch()`、お問い合わせとタグの保存は `Contact::createWithTags()` に置く。
+- サービスクラスは作らない。
+
+### FormRequest
+
+- バリデーションはすべて FormRequest に書く（[validation.md](validation.md)）。Fortify の会員登録とログインも FormRequest で検証する（D3、D5）。
+- エラーメッセージは各 FormRequest の `messages()` に日本語で書く。
+
+### 指定された技術を守る
+
+- 認証やバリデーションなどは、機能要件で指定された技術（Fortify、FormRequest など）で実装する。それ以外の方法で実装しない。
+- 開発言語は教材で学んだもの（PHP）を使う。
+- ルーティングは画面設計の画面定義に従う（[screens.md](screens.md) の「ルーティング」）。
+
+---
+
+## Git 運用
+
+- `main` ブランチに加え、機能（Issue）ごとにブランチを作り、`main` にマージする。
+- 設計書（`docs/`）の変更は `main` に直接コミットする。
+- コミットメッセージは「何をしたか」が分かるように書く。先頭に種類を付ける。
+  - 例: `feat: お問い合わせ一覧画面を実装`、`fix: タグ更新時の重複チェックを修正`、`test: タグ管理の機能テストを追加`、`docs: 設計書を更新`、`chore: Pint を適用`
+
+---
+
+## 提出物
+
+### README に書くこと
+
+誰が読んでも環境構築と機能確認ができるように、次の項目を必ず書く。
+
+| 項目 | 内容 |
+|---|---|
+| プロジェクト名 | COACHTECH お問い合わせフォーム（FashionablyLate） |
+| 概要 | 目的と、実装した機能の概要 |
+| ER 図 | [database.md](database.md) の Mermaid をそのまま載せる。1対多・多対多の関係が正しく描けていること |
+| 環境構築手順 | リポジトリを clone した人が誰でも構築できるように書く（clone → Docker で `composer install` → `.env` 作成 → `sail up -d` → `key:generate` → `migrate --seed` → `npm install` → `npm run dev`）。ログイン用アカウント（`test@example.com` / `password`）も書く |
+| 使用技術 | PHP 8.2、Laravel 10、MySQL 8.0、Laravel Fortify、Docker / Laravel Sail、phpMyAdmin、Vite、Tailwind CSS、Alpine.js、Nginx（本番環境を想定。開発環境は Laravel Sail） |
+| 開発環境 URL | お問い合わせフォーム `http://localhost/`、管理画面 `http://localhost/admin`、管理者登録 `http://localhost/register`、phpMyAdmin `http://localhost:8080` |
+| API エンドポイント一覧 | API を実装したときに追記する |
+| 作成者 | 本人の名前（本人が記入） |
+
+### 提出前の確認
+
+- `sail bin pint --test` が「No fixable issues were found」になる。
+- `sail artisan test` がすべて通る。
+- テーブル定義が [database.md](database.md) の「テーブル定義」と一致している。
+- ER 図を README と、スプレッドシートのテーブル仕様書の ER 図欄に貼った。
+- 提出は LMS のテスト一覧画面から行う。

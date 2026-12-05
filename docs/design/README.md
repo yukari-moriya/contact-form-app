@@ -1,0 +1,117 @@
+# お問い合わせフォーム（FashionablyLate）設計書
+
+- 作成日: 2026-12-05
+- 仕様の原本: 仕様スプレッドシート。本設計書だけで実装できるよう、必要な内容はすべてこのフォルダに書いている。
+- 本書と原本が食い違うときは原本に従う。ただし「決定事項」に書いた項目は本書を優先する。
+
+## 目次
+
+| ファイル | 内容 | 読む場面 |
+|---|---|---|
+| [README.md](README.md) | 概要、対象範囲、技術スタック、モジュール構成、決定事項 | 最初に全体をつかむとき |
+| [development.md](development.md) | 開発環境と初期構築、コーディング規約、Git 運用、提出物 | 環境構築・コミット・提出のとき |
+| [screens.md](screens.md) | ルーティング、画面遷移図、操作確認表、画面ごとの処理、認証 | コントローラーとルートを書くとき、ブラウザで確かめるとき |
+| [validation.md](validation.md) | 入力チェックとエラーメッセージ、日本語化、エラー時の動作 | FormRequest を書くとき |
+| [database.md](database.md) | ER 図、テーブル定義、CRUD 表、モデル、シーディング | マイグレーション・モデル・シーダーを書くとき |
+| [testing.md](testing.md) | テストの方針、テスト一覧、境界値 | テストを書くとき |
+
+---
+
+## 概要
+
+### システム
+
+一般ユーザーが使う公開のお問い合わせフォームと、管理者がログインして内容を確認・管理する管理画面からなる Web アプリケーション。
+
+- coachtech 基礎学習ターム確認テストの課題。教材で学んだバックエンド技術（Laravel、DB 設計、テスト）を実践的にアウトプットすることが目的。
+- やること: DB 設計、Web ルートの実装、テストの作成。
+
+### アーキテクチャ
+
+- Traditional Web（SSR）構成。Blade テンプレートとセッション認証（Cookie）で動かす。
+- ルートは `routes/web.php`、通常のコントローラーで実装する。
+- Blade テンプレート（`resources/`）は完成品として提供されている（提供リポジトリの main ブランチと同一）。フロントエンドの実装は行わない。
+
+### 対象範囲
+
+| 区分 | 内容 | 今回 |
+|---|---|---|
+| 基本要件 | お問い合わせフォーム（入力・確認・送信・完了）、管理者登録・ログイン・ログアウト、管理画面（一覧・検索・詳細・削除）、タグ管理（追加・編集・削除）、シーディング、テスト | 対象 |
+| 応用要件 | CSV エクスポート（`GET /contacts/export`） | 対象外（あとで実装） |
+| 応用要件 | 公開 API（`/api/v1/contacts`、認証なし・Sanctum は使わない） | 対象外（あとで実装） |
+
+- 管理画面の「エクスポート」ボタンは Blade にあるが、ルートを作るまでは押すと 404 になる。
+
+---
+
+## 技術スタック
+
+| 項目 | 内容 | 備考 |
+|---|---|---|
+| PHP | 8.2 | Sail の 8.2 ランタイム |
+| フレームワーク | Laravel 10.x | |
+| DB | MySQL 8.0 | `mysql/mysql-server:8.0` |
+| Web サーバー（開発） | Laravel Sail 標準（コンテナ内の `artisan serve`） | |
+| Web サーバー（本番） | Nginx | 本番環境を想定。本課題では構築しない |
+| フロントエンド | Vite 5、Tailwind CSS ^3.4.0、Alpine.js 3 | 提供 Blade が使用 |
+| 認証 | Laravel Fortify 1.x | |
+| 開発ツール | Docker、Laravel Sail、phpMyAdmin | |
+| コード整形 | Laravel Pint | |
+
+---
+
+## モジュール構成
+
+### 作成・変更・削除するファイル
+
+| 層 | ファイル | 役割 | 区分 |
+|---|---|---|---|
+| ルート | `routes/web.php` | [screens.md](screens.md) の「ルーティング」 | 変更 |
+| コントローラー | `app/Http/Controllers/ContactController.php`、`AdminController.php`、`TagController.php` | アクションは [screens.md](screens.md) の「ルーティング」 | 新規 |
+| FormRequest | `app/Http/Requests/StoreContactRequest.php`、`IndexContactRequest.php`、`StoreTagRequest.php`、`UpdateTagRequest.php`、`RegisterRequest.php`、`LoginRequest.php` | [validation.md](validation.md) | 新規 |
+| モデル | `app/Models/Contact.php`、`Category.php`、`Tag.php` | [database.md](database.md) の「モデル」 | 新規 |
+| | `app/Models/User.php` | Laravel 標準のまま | — |
+| Fortify | `app/Actions/Fortify/CreateNewUser.php` | `RegisterRequest` を使って検証し、ユーザーを作る | 生成後に変更 |
+| プロバイダー | `app/Providers/FortifyServiceProvider.php` | ビューの指定、`LoginRequest` の差し替え、ログイン回数制限 | 生成後に変更 |
+| | `app/Providers/AppServiceProvider.php` | `preventLazyLoading()` | 変更 |
+| | `app/Providers/RouteServiceProvider.php` | `HOME = '/admin'` | 変更 |
+| 設定 | `config/fortify.php` | [screens.md](screens.md) の「認証（Fortify）」 | 生成後に変更 |
+| | `config/app.php` | [development.md](development.md) の「設定値」 | 変更 |
+| DB | マイグレーション4つ、シーダー4つと `DatabaseSeeder`、ファクトリー3つ | [database.md](database.md) | 新規・変更 |
+| 言語 | `lang/ja/auth.php`、`lang/ja/validation.php` | [validation.md](validation.md) の「日本語化」 | 新規 |
+| ビルド・環境 | `vite.config.js`、`compose.yaml`、`.env.example` | [development.md](development.md) | 変更 |
+| テスト | [testing.md](testing.md) の「テスト一覧」の各ファイル | | 新規 |
+| 削除 | Fortify が生成する使わない Action（`ResetUserPassword`、`UpdateUserPassword`、`UpdateUserProfileInformation`、`PasswordValidationRules`）と `FortifyServiceProvider` 内のその登録、2段階認証用マイグレーション（`add_two_factor_columns_to_users_table`）、`tests/Unit/ExampleTest.php`、`tests/Feature/ExampleTest.php`、提供リポジトリのクローン（`Preparedblade-ConfirmationTest-ContactForm/`） | | 削除 |
+
+### 依存の向き
+
+- コントローラーは FormRequest とモデルを使う。モデルはコントローラーや FormRequest を知らない。
+- ビューに渡すのは、モデル・コレクション・配列だけにする。
+
+---
+
+## 決定事項
+
+仕様に書かれていないこと、仕様どうしが矛盾していたことについての決定。すべて 2026-12-05 に決定。
+
+| No | 決定 | 理由 |
+|---|---|---|
+| D1 | 開発環境は PHP 8.2 / MySQL 8.0（`mysql/mysql-server:8.0`）に合わせ、phpMyAdmin を足す | 技術スタックの指定どおりにするため。手順どおりに作ると Sail の版の都合で 8.5 / 8.4 になっていた |
+| D2 | Nginx は本番環境の想定とし、開発環境は Sail 標準で作る | 環境構築手順に Nginx がなく、手順の遵守が求められているため |
+| D3 | 管理者登録の検証は `RegisterRequest` に書き、`CreateNewUser` から使う | 「Fortify の CreateNewUser を使う」と「バリデーションは必ず FormRequest」の両方を満たすため |
+| D4 | 「修正」ボタンは提供 Blade の `history.back()` のまま | Blade は完成品として提供されていて、提供元の最新コミット（採点フィードバック対応）もこの形のため |
+| D5 | ログインの検証は Fortify の `LoginRequest` を継承したクラスに差し替える | Fortify 標準にはメール形式のチェックがなく、バリデーションルールを満たせないため |
+| D6 | CSV エクスポートと公開 API は今回作らない | あとで実装するため |
+| D7 | `first_name` = 姓、`last_name` = 名 | 提供 Blade（入力欄の例が「山田」「太郎」の順）に合わせるため |
+| D8 | キーワード検索は姓・名・メールの部分一致。姓名続けた検索はしない | 生 SQL を使わないため。メールは「完全一致・部分一致どちらでも可」なので部分一致にした |
+| D9 | 中間テーブル名は `contact_tag`（単数形） | テーブル仕様書の指定と Laravel の慣習に合わせるため（命名規則の例外） |
+| D10 | Fortify の2段階認証用マイグレーションと、使わない Action を削除する | テーブル仕様書と一致させ、使わないファイルを残さないため |
+| D11 | タイムゾーン・言語・Faker の言語は `config/app.php` に直接書く | 環境によって変わらない値のため |
+| D12 | `vite.config.js` の `input` に `resources/js/contact/init.js` を足す | 入力ページが読み込んでいて、ないとビルド後にエラーになるため |
+| D13 | ログアウト後は `/login` へ移る | 仕様に行き先の指定がないため |
+| D14 | 検索条件が不正なときは条件なしの一覧に戻す | Blade に検索エラーの表示箇所がないため |
+| D15 | 仕様にないエラーメッセージは、API 仕様の文言を流用するか本書で足す（[validation.md](validation.md) の※印） | メッセージを英語の汎用文にしないため |
+| D16 | `lang/ja/pagination.php` と `lang/ja.json` は作らない | デザインどおり英語表記を残すため |
+| D17 | 検索結果は新しい順に並べる | 一覧の並び順の指定がないため。エクスポートの「新着順」に合わせた |
+| D18 | エラーページ（404・419・500）は作らず、Laravel 標準のままにする | エラー用の Blade は提供されておらず、フロントエンドは課題の範囲外のため |
+| D19 | 電話番号は連結後の `tel` を仕様どおり検証し、3つの枠ごとの桁数はチェックしない | 3つの枠は見た目だけで、仕様のルール（ハイフンなし10〜11桁）で十分なため |

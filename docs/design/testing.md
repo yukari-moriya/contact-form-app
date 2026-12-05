@@ -1,0 +1,52 @@
+# テスト
+
+[目次に戻る](README.md)
+
+## 方針
+
+- 全テストが通ること。`sail artisan test --coverage` のカバレッジ 70% 超を目指す。
+- テスト用 DB は MySQL の `testing` データベース（Sail が自動で作る。`phpunit.xml` 設定済み）。DB を使うテストは `RefreshDatabase` を使う。
+- 単体テストのうち、バリデーションとモデルのテストは `exists` / `unique` やリレーションで DB を使うので、`Tests\TestCase` を継承する。
+- 機能テストでは `withoutVite()` を使い、ビルド済みのファイルがなくても動くようにする。
+- カバレッジの計測には Xdebug が要る（`.env` の `SAIL_XDEBUG_MODE`、[development.md](development.md) の「設定値」）。
+- `UpdateTagRequest` の単体テストでは、ルートパラメーター `tag` をテスト側で設定する。
+- エクスポートと API のテストは今回作らない（D6）。
+
+## テスト一覧（基本要件）
+
+| 種別 | ファイル（予定） | 内容 |
+|---|---|---|
+| 単体 | `tests/Unit/Requests/IndexContactRequestTest.php` | キーワード・性別・カテゴリ・日付の条件を受け付け、不正な性別の値を拒否する |
+| 単体 | `tests/Unit/Requests/StoreContactRequestTest.php` | 必須項目とタグを受け付け、不正な電話番号の形式を拒否する |
+| 単体 | `tests/Unit/Requests/StoreTagRequestTest.php` | タグ名の必須・文字数制限・重複禁止 |
+| 単体 | `tests/Unit/Requests/UpdateTagRequestTest.php` | 自分の今の名前は維持でき、他のタグが使っている名前は拒否する |
+| 単体 | `tests/Unit/Models/CategoryTest.php` | 1つのカテゴリから複数のお問い合わせを取得できる（hasMany） |
+| 単体 | `tests/Unit/Models/ContactTest.php` | お問い合わせがカテゴリに属し、複数のタグと sync できる |
+| 単体 | `tests/Unit/Models/TagTest.php` | 中間テーブルを介して、1つのタグが複数のお問い合わせに紐付く |
+| 機能 | `tests/Feature/ContactPageTest.php` | `/` が表示され、`categories`・`tags` がビュー変数として渡り、カテゴリ名・タグ名が表示される。`/thanks` が表示される |
+| 機能 | `tests/Feature/AdminAccessTest.php` | 認証済みなら `/admin` を表示でき、未認証なら `/login` へリダイレクトされる |
+| 機能 | `tests/Feature/ContactConfirmTest.php` | 検証に通れば `contact.confirm` が表示され、入力内容（氏名・メール・カテゴリ名など）が出る。エラー時はリダイレクトされエラーが返る |
+| 機能 | `tests/Feature/ContactStoreTest.php` | 検証に通れば contacts に保存され、タグが contact_tag に記録され、`/thanks` へリダイレクトされる。エラー時はリダイレクトされエラーが返る |
+| 機能 | `tests/Feature/AdminSearchTest.php` | キーワード・性別・カテゴリ・日付の絞り込みが効き、7件ごとにページ分けされる |
+| 機能 | `tests/Feature/AdminContactShowTest.php` | 指定したお問い合わせがカテゴリ情報付きで `admin.show` に表示される |
+| 機能 | `tests/Feature/AdminContactDestroyTest.php` | 削除され、`/admin` へリダイレクトされる |
+| 機能 | `tests/Feature/TagManagementTest.php` | 認証済みなら編集画面の表示・作成・更新・削除ができ、各操作後に `/admin` へリダイレクトされる。未認証なら拒否され `/login` へリダイレクトされる |
+| 機能（任意） | `tests/Feature/AuthTest.php` | 登録・ログイン後に `/admin` へ移る、ログイン失敗時のメッセージ（カバレッジを上げるため） |
+
+## 境界値と主なケース
+
+| 対象 | 通るもの | 拒否するもの |
+|---|---|---|
+| `tel` | 数字10桁、11桁 | 9桁、12桁、ハイフンあり（`090-1234-5678`）、数字以外 |
+| `detail` | 120文字 | 121文字、空 |
+| 姓・名・メール・住所・建物名 | 255文字 | 256文字 |
+| `gender`（保存） | 1、2、3 | 0、4、数字以外 |
+| `gender`（検索） | 0〜3、未指定 | 4 |
+| `category_id` | 存在する ID | 存在しない ID |
+| `tag_ids` | 未選択、存在する ID を複数 | 存在しない ID を含む |
+| タグ名（追加） | 50文字 | 51文字、空、既存の名前 |
+| タグ名（更新） | 自分の今の名前、50文字 | 他のタグの名前、51文字 |
+| パスワード（登録） | 8文字、確認用と一致 | 7文字、確認用と不一致 |
+| ページ分け | 7件なら1ページ | 8件なら2ページ目に1件 |
+| 日付検索 | 指定日の 00:00 と 23:59 に作られたもの | 前日の 23:59、翌日の 00:00 に作られたもの（作成日時はテストで固定する） |
+| キーワード検索 | 姓の一部、名の一部、メールの一部 | どれにも当たらない語では0件 |
