@@ -16,6 +16,11 @@ COACHTECH お問い合わせフォーム（FashionablyLate）。Laravel 10 / PHP
 
 - 設計と違う実装が必要になったら、実装する前にユーザーに相談する。決まったら設計書を先に直す。
 
+## 進め方
+
+- Issue は手順に分けて進める。各手順で、書く前に変更内容（差分）をユーザーに見せ、承認をもらってから書く。
+- 手順ごとにコミットする。書いたあとは `sail bin pint --test` などで確かめ、確かめた結果を報告する。
+
 ## コマンド
 
 ホストには PHP がない。PHP・Composer・npm はすべて Sail 経由で実行する。
@@ -24,11 +29,12 @@ COACHTECH お問い合わせフォーム（FashionablyLate）。Laravel 10 / PHP
 - テスト: `./vendor/bin/sail artisan test`（カバレッジ付き: `--coverage`）
 - 整形: `./vendor/bin/sail bin pint`（確認だけ: `--test`）
 - DB の作り直し: `./vendor/bin/sail artisan migrate:fresh --seed`
-- Vite: `./vendor/bin/sail npm run dev`
+- Vite: `./vendor/bin/sail npm run dev`（ビルドだけ: `./vendor/bin/sail npm run build`）
 
 ## 守ること
 
 - `resources/`（Blade・JS・CSS）は提供物なので変更しない。
+- `.env` は読み書きしない（秘密情報を含むため。D22）。変更が必要なときはユーザーに頼む。キーを足したら `.env.example` にキー名だけ足す。
 - バリデーションは必ず FormRequest に書く。メッセージは `messages()` に日本語で書く。
 - DB 操作は Eloquent だけ（`DB::table()` や生 SQL は使わない）。一覧と詳細は `with()` / `load()` で先読みする。
 - コントローラーは受け取って返すだけにする。ロジックはモデルに置く（サービスクラスは作らない）。
@@ -37,13 +43,15 @@ COACHTECH お問い合わせフォーム（FashionablyLate）。Laravel 10 / PHP
 - ローマ字や意味のない名前（`a`、`x`）を使わない。
 - `first_name` は姓、`last_name` は名（D7）。
 - `laravel-lang/*` は入れない。
+- `config/app.php` の `fallback_locale` は `en` のままにする。`ja` にすると、作らない `lang/ja/pagination.php` のせいでページ送りに `pagination.previous` がそのまま出る（D16）。
 - CSV エクスポートと公開 API は作らない（あとで実装する。D6）。
 
 ## Git
 
 - 設計書（`docs/`）と `CLAUDE.md` の変更は main に直接コミットする。
 - 実装は Issue ごとにブランチを作る。ブランチ名は `feature/<Issue番号>-<内容>`（例: `feature/3-contact-form`）。
-- main へのマージは GitHub の PR で行う。PR の本文に `Closes #<Issue番号>` を書く。
+- main へのマージは GitHub の PR で行う。PR の本文の一番下に `Closes #<Issue番号>` を書く。
+- PR がマージされたら、main を pull してマージ済みのローカルブランチを消し、Issue の「やること」「完了条件」のチェックボックスにチェックを付ける。
 - コミットメッセージは `feat:` / `fix:` / `test:` / `docs:` / `chore:` のあとに、何をしたかを日本語で書く。
 - コミット前に `sail bin pint` を実行する。テストがあれば `sail artisan test` も通しておく。
 - push・PR の作成・マージは、ユーザーに言われたときだけ行う。
