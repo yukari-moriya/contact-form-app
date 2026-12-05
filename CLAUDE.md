@@ -30,6 +30,7 @@ COACHTECH お問い合わせフォーム（FashionablyLate）。Laravel 10 / PHP
 - 整形: `./vendor/bin/sail bin pint`（確認だけ: `--test`）
 - DB の作り直し: `./vendor/bin/sail artisan migrate:fresh --seed`
 - Vite: `./vendor/bin/sail npm run dev`（ビルドだけ: `./vendor/bin/sail npm run build`）
+- ブラウザ確認（操作確認表の SC-xx）: `uat` スキルで行う。Vite の起動と後片付けも、そのスキルに従う
 
 ## 守ること
 
