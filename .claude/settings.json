@@ -3,7 +3,10 @@
     "deny": [
       "Read(/.env)",
       "Edit(/.env)",
-      "Edit(/resources/**)"
+      "Edit(/resources/**)",
+      "Bash(git push --force *)",
+      "Bash(git push -f *)",
+      "Bash(git reset --hard *)"
     ],
     "ask": [
       "Bash(git push *)",
@@ -12,7 +15,17 @@
     ],
     "allow": [
       "Bash(./vendor/bin/sail artisan test *)",
-      "Bash(./vendor/bin/sail bin pint *)"
+      "Bash(./vendor/bin/sail bin pint *)",
+      "Bash(./vendor/bin/sail npm run build)",
+      "Bash(./vendor/bin/sail artisan route:list *)",
+      "Bash(git status)",
+      "Bash(git diff *)",
+      "Bash(git log *)",
+      "Bash(git show *)",
+      "Bash(gh issue view *)",
+      "Bash(gh issue list *)",
+      "Bash(gh pr view *)",
+      "Bash(gh pr diff *)"
     ]
   }
 }
