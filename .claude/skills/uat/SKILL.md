@@ -22,7 +22,10 @@ $ARGUMENTS
 
 1. `./vendor/bin/sail ps` と `curl -s -o /dev/null -w "%{http_code}\n" <URL>` でアプリの起動を見る。起きていなければ `./vendor/bin/sail up -d`。
 2. 操作確認表の前提は `sail artisan migrate:fresh --seed` 済みの DB。`migrate:fresh` は DB のデータが消えるので、**実行する前にユーザーへ確認する**。確認が取れなければ、今の DB のまま進め、その旨を報告に書く。
-3. 画面が CSS・JS を読み込めるようにする。`public/hot` が残っていると、Vite の開発サーバーが止まっているときに読み込めない。`./vendor/bin/sail npm run dev` をバックグラウンドで起動し、`curl http://localhost:5173/@vite/client` が 200 を返すまで待つ。電話番号の連結（`tel1`〜`tel3` → `tel`）は JS で行うので、起動していないと入力ページの確認が成り立たない。
+3. 画面が CSS・JS を読み込めるようにする。`public/hot` が残っていると、Vite の開発サーバーが止まっているときに読み込めない。まず `curl http://localhost:5173/@vite/client` を見る。
+   - 200 なら、すでに起動している。そのまま使い、`npm run dev` は実行しない（ポート 5173 の衝突で失敗する）。「自分は起動していない」と覚えておく。
+   - 応答がなければ、`./vendor/bin/sail npm run dev` をバックグラウンドで起動し、200 を返すまで待つ。「自分が起動した」と覚えておく。
+   - 電話番号の連結（`tel1`〜`tel3` → `tel`）は JS で行うので、起動していないと入力ページの確認が成り立たない。
 4. Playwright MCP の道具は最初は名前だけの遅延読み込み。`ToolSearch` で `playwright browser` を検索して読み込む。
 5. 設計書を読む（`docs/design/screens.md`、`validation.md`）。画面のつくり、期待するメッセージの文言、ルートを知っておく。
 6. スクリーンショットの置き場を作る。
@@ -83,7 +86,7 @@ SC-11・SC-14・SC-16 のように、行き先やステータスが期待にな�
 
 1. `browser_close` でブラウザを閉じる。
 2. `.playwright-mcp/` を消す。
-3. Vite を止める。バックグラウンドのタスクを止めても、コンテナの中の `vite` は残るので、`./vendor/bin/sail exec laravel.test ps aux` で `vite` の PID を探し、`./vendor/bin/sail exec laravel.test kill <PID>` で止める。`curl http://localhost:5173/@vite/client` が応答しないことを確かめる。
+3. 自分が起動した Vite だけ止める（もとから起動していたものは止めず、報告に「もとから起動していた Vite は止めていない」と書く）。バックグラウンドのタスクを止めても、コンテナの中の `vite` は残るので、`./vendor/bin/sail exec laravel.test ps aux` で `vite` の PID を探し、`./vendor/bin/sail exec laravel.test kill <PID>` で止める。`curl http://localhost:5173/@vite/client` が応答しないことを確かめる。
 4. `git status` がきれいなことを確かめる。
 
 ## やらないこと
