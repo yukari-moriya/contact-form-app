@@ -236,7 +236,7 @@ sequenceDiagram
 | ログイン後・登録後の遷移先 | `config/fortify.php` の `home` を `/admin` にする |
 | ログイン中に `/login`・`/register` を開いたときの遷移先 | `RouteServiceProvider::HOME` を `/admin` にする（`RedirectIfAuthenticated` が参照） |
 | ログアウト後の遷移先 | `config/fortify.php` に `'redirects' => ['logout' => '/login']` を追加（D13） |
-| ログイン回数制限 | 1分に5回。`fortify:install` が生成する `FortifyServiceProvider` の `RateLimiter::for('login', ...)` をそのまま使う |
+| ログイン回数制限 | 1分に5回。Fortify 自身の回数制限（`LoginRateLimiter`。同じメールと IP の組み合わせで、失敗が5回に達したら6回目から拒否）を使う。`fortify:install` が生成する `RateLimiter::for('login', ...)` は作らず、`config/fortify.php` の `limiters` の `login` を `null` にする。残すと、ルートに付く `throttle:login` が先に働き、6回目がメール欄のメッセージではなく Laravel 標準の英語の 429 ページになる |
 
 ### 管理者登録
 
