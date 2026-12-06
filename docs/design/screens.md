@@ -40,6 +40,8 @@
 | POST | `/register` | — | 登録（成功時 `/admin`） |
 | POST | `/logout` | `logout` | ログアウト（`/login` へ、D13） |
 
+- 上の表のほかに、`GET /user/confirm-password`（`password.confirm`）、`POST /user/confirm-password`（`password.confirm.store`）、`GET /user/confirmed-password-status`（`password.confirmation`）も登録される。`features` の設定に関係なく Fortify が必ず登録するパスワード確認用のルートで、このアプリでは使わない。そのままにしておく。
+
 ---
 
 ## 画面遷移図
