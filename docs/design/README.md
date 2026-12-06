@@ -82,7 +82,7 @@
 | | `lang/en/*` | `lang:publish` で出たものを英語のフォールバックとして残す | 新規 |
 | ビルド・環境 | `vite.config.js`、`compose.yaml`、`.env.example` | [development.md](development.md) | 変更 |
 | テスト | [testing.md](testing.md) の「テスト一覧」の各ファイル | | 新規 |
-| 削除 | Fortify が生成する使わない Action（`ResetUserPassword`、`UpdateUserPassword`、`UpdateUserProfileInformation`、`PasswordValidationRules`）と `FortifyServiceProvider` 内のその登録、2段階認証用マイグレーション（`add_two_factor_columns_to_users_table`）、`tests/Unit/ExampleTest.php`、`tests/Feature/ExampleTest.php`、提供リポジトリのクローン（`Preparedblade-ConfirmationTest-ContactForm/`） | | 削除 |
+| 削除 | Fortify が生成する使わない Action（`ResetUserPassword`、`UpdateUserPassword`、`UpdateUserProfileInformation`、`PasswordValidationRules`）と `FortifyServiceProvider` 内のその登録（2段階認証用の `two-factor` 回数制限と `redirectUserForTwoFactorAuthenticationUsing` も含む）、2段階認証用マイグレーション（`add_two_factor_columns_to_users_table`）、`tests/Unit/ExampleTest.php`、`tests/Feature/ExampleTest.php`、提供リポジトリのクローン（`Preparedblade-ConfirmationTest-ContactForm/`） | | 削除 |
 
 ### 依存の向き
 

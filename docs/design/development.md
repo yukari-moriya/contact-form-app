@@ -169,6 +169,7 @@ sail artisan migrate:fresh --seed
 | `config/app.php` | `timezone` | `Asia/Tokyo`（管理画面の日付検索の基準） |
 | `config/app.php` | `locale` | `ja` |
 | `config/app.php` | `faker_locale` | `ja_JP` |
+| `config/app.php` | `providers` | `FortifyServiceProvider::class` を追加（`fortify:install` はこのプロジェクトの `config/app.php` の書き方に合わず追加しないため、手で足す） |
 | `vite.config.js` | `input` | `resources/js/contact/init.js` を追加（D12） |
 
 ---
