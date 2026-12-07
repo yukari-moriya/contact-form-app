@@ -30,7 +30,7 @@
 | `keyword` | `nullable` / `string` / `max:255` | ※キーワードは255文字以内で入力してください |
 | `gender` | `nullable` / `integer` / `in:0,1,2,3` | 性別の値が不正です |
 | `category_id` | `nullable` / `integer` / `exists:categories,id` | 選択されたカテゴリーが存在しません |
-| `date` | `nullable` / `date` | ※日付の形式が正しくありません |
+| `date` | `nullable` / `date_format:Y-m-d` | ※日付の形式が正しくありません |
 
 - 検証に失敗したら、条件なしの一覧（`admin.index`）に戻す（`$redirectRoute = 'admin.index'`、D14）。Blade に検索エラーの表示箇所はないので、エラーは画面に出ない。
 
