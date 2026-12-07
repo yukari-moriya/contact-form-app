@@ -29,7 +29,7 @@ Issue 番号は引数か依頼文から読む。分からなければ聞く。
 ### 4. main を最新にして、ブランチを切る
 
 - `git status` で作業ツリーがきれいなことを確かめる。きれいでなければ、何が残っているかを見せて止まる。
-- `git switch main` → `git pull` → `git switch -c feature/<Issue番号>-<内容>`。`<内容>` は英小文字とハイフンで短く（例: `feature/3-contact-form`）。
+- `git switch main` → `git pull` → `git switch -c <ブランチ名>`。実装の Issue は `feature/<Issue番号>-<内容>`（`<内容>` は英小文字とハイフンで短く。例: `feature/3-contact-form`）、受け入れの Issue は `chore/<Issue番号>-acceptance`。
 
 ### 5. 手順に分けた計画を見せる
 
