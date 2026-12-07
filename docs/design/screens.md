@@ -202,7 +202,7 @@ sequenceDiagram
 
 | パラメーター | 条件 |
 |---|---|
-| `keyword` | `first_name`、`last_name`、`email` のどれかに部分一致（D8） |
+| `keyword` | `first_name`、`last_name`、`email` のどれかに部分一致（D8）。`%`、`_`、`\` は文字そのものとして探す |
 | `gender` | 1〜3 なら一致するもの。0 または未指定なら絞り込まない |
 | `category_id` | 一致するもの |
 | `date` | `created_at` の日付が一致するもの（`whereDate()`） |
