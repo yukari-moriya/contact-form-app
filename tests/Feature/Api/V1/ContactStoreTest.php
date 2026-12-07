@@ -116,4 +116,13 @@ class ContactStoreTest extends TestCase
             ]);
         $this->assertDatabaseCount('contacts', 0);
     }
+
+    public function test_returns_422_json_without_accept_header(): void
+    {
+        $response = $this->post(route('api.v1.contacts.store'), []);
+
+        $response->assertUnprocessable()
+            ->assertJsonValidationErrors(['first_name' => '姓を入力してください']);
+        $this->assertStringContainsString('姓を入力してください', $response->getContent());
+    }
 }

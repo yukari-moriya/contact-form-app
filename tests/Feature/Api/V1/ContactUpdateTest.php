@@ -88,4 +88,11 @@ class ContactUpdateTest extends TestCase
             ->assertJsonValidationErrors(['email' => 'メールアドレスはメール形式で入力してください']);
         $this->assertDatabaseHas('contacts', ['id' => $contact->id, 'email' => 'yamada@example.com']);
     }
+
+    public function test_unknown_id_returns_404_with_error_message(): void
+    {
+        $this->putJson(route('api.v1.contacts.update', 999999), $this->validData())
+            ->assertNotFound()
+            ->assertExactJson(['error' => 'お問い合わせが見つかりませんでした。']);
+    }
 }

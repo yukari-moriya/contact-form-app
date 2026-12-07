@@ -55,4 +55,22 @@ class ContactShowTest extends TestCase
             array_keys($response->json('data'))
         );
     }
+
+    public function test_japanese_is_output_without_escaping(): void
+    {
+        $contact = Contact::factory()->create(['first_name' => '山田']);
+
+        $response = $this->getJson(route('api.v1.contacts.show', $contact));
+
+        $this->assertStringContainsString('"first_name":"山田"', $response->getContent());
+    }
+
+    public function test_unknown_id_returns_404_with_error_message(): void
+    {
+        $response = $this->getJson(route('api.v1.contacts.show', 999999));
+
+        $response->assertNotFound()
+            ->assertExactJson(['error' => 'お問い合わせが見つかりませんでした。']);
+        $this->assertStringContainsString('お問い合わせが見つかりませんでした。', $response->getContent());
+    }
 }

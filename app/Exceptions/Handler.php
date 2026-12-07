@@ -2,7 +2,11 @@
 
 namespace App\Exceptions;
 
+use App\Models\Contact;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Exceptions\Handler as ExceptionHandler;
+use Illuminate\Http\Request;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Throwable;
 
 class Handler extends ExceptionHandler
@@ -26,5 +30,18 @@ class Handler extends ExceptionHandler
         $this->reportable(function (Throwable $e) {
             //
         });
+
+        $this->renderable(function (NotFoundHttpException $e, Request $request) {
+            $previous = $e->getPrevious();
+
+            if ($request->is('api/*') && $previous instanceof ModelNotFoundException && $previous->getModel() === Contact::class) {
+                return response()->json(['error' => 'お問い合わせが見つかりませんでした。'], 404);
+            }
+        });
+    }
+
+    protected function shouldReturnJson($request, Throwable $e): bool
+    {
+        return $request->is('api/*') || parent::shouldReturnJson($request, $e);
     }
 }

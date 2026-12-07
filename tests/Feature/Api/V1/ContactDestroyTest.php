@@ -23,4 +23,11 @@ class ContactDestroyTest extends TestCase
         $this->assertModelExists($otherContact);
         $this->assertDatabaseMissing('contact_tag', ['contact_id' => $contact->id]);
     }
+
+    public function test_unknown_id_returns_404_with_error_message(): void
+    {
+        $this->deleteJson(route('api.v1.contacts.destroy', 999999))
+            ->assertNotFound()
+            ->assertExactJson(['error' => 'お問い合わせが見つかりませんでした。']);
+    }
 }
