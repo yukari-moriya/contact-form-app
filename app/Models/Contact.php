@@ -13,6 +13,16 @@ class Contact extends Model
 {
     use HasFactory;
 
+    public const GENDER_LABELS = [
+        1 => '男性',
+        2 => '女性',
+        3 => 'その他',
+    ];
+
+    public const CSV_HEADER = ['ID', '氏名', '性別', 'メール', '電話', '住所', '建物', 'カテゴリ', '内容', '作成日時'];
+
+    private const FORMULA_PREFIXES = ['=', '+', '-', '@'];
+
     protected $fillable = [
         'category_id',
         'first_name',
@@ -72,5 +82,51 @@ class Contact extends Model
 
             return $contact;
         });
+    }
+
+    public function toCsvRow(): array
+    {
+        $values = [
+            $this->id,
+            $this->first_name.' '.$this->last_name,
+            self::GENDER_LABELS[$this->gender],
+            $this->email,
+            $this->tel,
+            $this->address,
+            $this->building ?? '',
+            $this->category->content,
+            $this->detail,
+            $this->created_at->format('Y-m-d H:i:s'),
+        ];
+
+        return array_map(fn ($value) => self::escapeFormula((string) $value), $values);
+    }
+
+    /**
+     * @param  resource  $stream
+     */
+    public static function writeCsv(array $filters, $stream): void
+    {
+        fwrite($stream, "\u{FEFF}");
+        self::putCsvLine($stream, self::CSV_HEADER);
+
+        $contacts = static::with('category')->search($filters)->latest()->latest('id')->lazy();
+
+        foreach ($contacts as $contact) {
+            self::putCsvLine($stream, $contact->toCsvRow());
+        }
+    }
+
+    /**
+     * @param  resource  $stream
+     */
+    private static function putCsvLine($stream, array $fields): void
+    {
+        fputcsv($stream, $fields, escape: '', eol: "\r\n");
+    }
+
+    private static function escapeFormula(string $value): string
+    {
+        return in_array(substr($value, 0, 1), self::FORMULA_PREFIXES, true) ? "'".$value : $value;
     }
 }
