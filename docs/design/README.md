@@ -37,10 +37,8 @@
 | 区分 | 内容 | 今回 |
 |---|---|---|
 | 基本要件 | お問い合わせフォーム（入力・確認・送信・完了）、管理者登録・ログイン・ログアウト、管理画面（一覧・検索・詳細・削除）、タグ管理（追加・編集・削除）、シーディング、テスト | 対象 |
-| 応用要件 | CSV エクスポート（`GET /contacts/export`） | 対象外（あとで実装） |
+| 応用要件 | CSV エクスポート（`GET /contacts/export`） | 対象 |
 | 応用要件 | 公開 API（`/api/v1/contacts`、認証なし・Sanctum は使わない） | 対象外（あとで実装） |
-
-- 管理画面の「エクスポート」ボタンは Blade にあるが、ルートを作るまでは押すと 404 になる。
 
 ---
 
@@ -68,7 +66,7 @@
 |---|---|---|---|
 | ルート | `routes/web.php` | [screens.md](screens.md) の「ルーティング」 | 変更 |
 | コントローラー | `app/Http/Controllers/ContactController.php`、`AdminController.php`、`TagController.php` | アクションは [screens.md](screens.md) の「ルーティング」 | 新規 |
-| FormRequest | `app/Http/Requests/StoreContactRequest.php`、`IndexContactRequest.php`、`StoreTagRequest.php`、`UpdateTagRequest.php`、`RegisterRequest.php`、`LoginRequest.php` | [validation.md](validation.md) | 新規 |
+| FormRequest | `app/Http/Requests/StoreContactRequest.php`、`IndexContactRequest.php`、`ExportContactRequest.php`、`StoreTagRequest.php`、`UpdateTagRequest.php`、`RegisterRequest.php`、`LoginRequest.php` | [validation.md](validation.md) | 新規 |
 | モデル | `app/Models/Contact.php`、`Category.php`、`Tag.php` | [database.md](database.md) の「モデル」 | 新規 |
 | | `app/Models/User.php` | Laravel 標準のまま | — |
 | Fortify | `app/Actions/Fortify/CreateNewUser.php` | `RegisterRequest` を使って検証し、ユーザーを作る | 生成後に変更 |
@@ -93,7 +91,7 @@
 
 ## 決定事項
 
-仕様に書かれていないこと、仕様どうしが矛盾していたことについての決定。すべて 2026-12-05 に決定。
+仕様に書かれていないこと、仕様どうしが矛盾していたこと、仕様から変えたことについての決定。D1〜D22 は 2026-12-05、D23〜D26 は 2026-12-07 に決定。
 
 | No | 決定 | 理由 |
 |---|---|---|
@@ -102,7 +100,7 @@
 | D3 | 管理者登録の検証は `RegisterRequest` に書き、`CreateNewUser` から使う | 「Fortify の CreateNewUser を使う」と「バリデーションは必ず FormRequest」の両方を満たすため |
 | D4 | 「修正」ボタンは提供 Blade の `history.back()` のまま | Blade は完成品として提供されていて、提供元の最新コミット（採点フィードバック対応）もこの形のため |
 | D5 | ログインの検証は Fortify の `LoginRequest` を継承したクラスに差し替える | Fortify 標準にはメール形式のチェックがなく、バリデーションルールを満たせないため |
-| D6 | CSV エクスポートと公開 API は今回作らない | あとで実装するため |
+| D6 | 公開 API は今回作らない | あとで実装するため。CSV エクスポートも同じ理由で外していたが、2026-12-07 に追加した |
 | D7 | `first_name` = 姓、`last_name` = 名 | 提供 Blade（入力欄の例が「山田」「太郎」の順）に合わせるため |
 | D8 | キーワード検索は姓・名・メールの部分一致。姓名続けた検索はしない | 生 SQL を使わないため。メールは「完全一致・部分一致どちらでも可」なので部分一致にした |
 | D9 | 中間テーブル名は `contact_tag`（単数形） | テーブル仕様書の指定と Laravel の慣習に合わせるため（命名規則の例外） |
@@ -119,3 +117,7 @@
 | D20 | `ContactFactory` は作成日時を過去30日のランダムな日時にする | 全件が同じ日時だと、日付検索と新しい順の並びを確かめられないため |
 | D21 | `main` へのマージは GitHub の PR で行い、本文の一番下に `Closes #<Issue番号>` を書く | マージで Issue が自動で閉じ、Issue と変更の対応が GitHub に残るため |
 | D22 | `.env` は初期構築の DB 設定から変えない。カバレッジは Xdebug ではなく PCOV で測る | Sail のイメージに PCOV が入っていて最初から有効なため。`.env` は秘密情報を含むので、Claude Code からは読み書きしないため |
+| D23 | 日付の検索条件（一覧・エクスポート）は `YYYY-MM-DD` だけを受け付ける（`date_format:Y-m-d`）。仕様の `date` から変える | `date` だと `2026-11-19 12:00` などの形式も通り、該当するお問い合わせがあるのに0件になるため。画面の日付欄は `YYYY-MM-DD` を送る |
+| D24 | `ExportContactRequest` は `IndexContactRequest` を継承し、ルール・メッセージ・不正なときの戻り先（`/admin`）を共有する | 「エクスポート」ボタンは一覧の検索条件をそのまま送るので、片方だけ直してずれるのを防ぐため。不正なときの動きは D14 に合わせた |
+| D25 | CSV の表記: 氏名は「姓 名」（半角スペース）、作成日時は `Y-m-d H:i:s`、建物がなければ空欄、ファイル名は `contacts_YYYYMMDD_His.csv`、改行は CRLF | 仕様に指定がないため。氏名は一覧・詳細の表示に、改行は CSV の標準（RFC 4180）に合わせた |
+| D26 | CSV では、`=` `+` `-` `@` で始まる値の先頭に `'` を付ける | 公開フォームの入力を Excel で開くので、数式として実行されないようにするため |

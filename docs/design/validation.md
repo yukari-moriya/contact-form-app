@@ -30,9 +30,15 @@
 | `keyword` | `nullable` / `string` / `max:255` | ※キーワードは255文字以内で入力してください |
 | `gender` | `nullable` / `integer` / `in:0,1,2,3` | 性別の値が不正です |
 | `category_id` | `nullable` / `integer` / `exists:categories,id` | 選択されたカテゴリーが存在しません |
-| `date` | `nullable` / `date_format:Y-m-d` | ※日付の形式が正しくありません |
+| `date` | `nullable` / `date_format:Y-m-d`（D23） | ※日付の形式が正しくありません |
 
 - 検証に失敗したら、条件なしの一覧（`admin.index`）に戻す（`$redirectRoute = 'admin.index'`、D14）。Blade に検索エラーの表示箇所はないので、エラーは画面に出ない。
+
+## ExportContactRequest（CSV エクスポートの検索条件）
+
+`IndexContactRequest` を継承し、中身は書かない（D24）。ルール・メッセージ・検証に失敗したときの戻り先（`admin.index`）は、上の IndexContactRequest と同じ。
+
+- 仕様のルールは検索と同じ4項目で、`date` だけ仕様の `date` から `date_format:Y-m-d` に変えている（D23）。
 
 ## StoreTagRequest / UpdateTagRequest（タグの追加・更新）
 
@@ -78,7 +84,7 @@
 
 | 状況 | 動作 | 画面 |
 |---|---|---|
-| 検索条件が不正 | 条件なしの `/admin` へ（D14） | エラーは出さない |
+| 検索条件が不正（一覧・エクスポート） | 条件なしの `/admin` へ（D14、D24） | エラーは出さない |
 | ログイン済みで `/login`・`/register` に来た | `/admin` へリダイレクト（`RedirectIfAuthenticated` の標準動作） | 管理画面 |
 | ログイン試行が1分に5回を超えた | `/login` へ戻る | メール欄に回数制限のメッセージ |
 | 存在しない ID（`/admin/contacts/999` など） | 404 | Laravel 標準のエラーページ |

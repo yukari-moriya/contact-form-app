@@ -46,7 +46,7 @@ COACHTECH お問い合わせフォーム（FashionablyLate）。Laravel 10 / PHP
 - `first_name` は姓、`last_name` は名（D7）。
 - `laravel-lang/*` は入れない。
 - `config/app.php` の `fallback_locale` は `en` のままにする。`ja` にすると、作らない `lang/ja/pagination.php` のせいでページ送りに `pagination.previous` がそのまま出る（D16）。
-- CSV エクスポートと公開 API は作らない（あとで実装する。D6）。
+- 公開 API は作らない（あとで実装する。D6）。
 
 ## Git
 

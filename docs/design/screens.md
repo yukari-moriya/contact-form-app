@@ -25,6 +25,7 @@
 | GET | `/admin` | `AdminController@index` | `admin.index` | `IndexContactRequest` | ビュー `admin.index`（PG05） |
 | GET | `/admin/contacts/{contact}` | `AdminController@show` | `admin.contacts.show` | — | ビュー `admin.show`（PG05-2） |
 | DELETE | `/admin/contacts/{contact}` | `AdminController@destroy` | `admin.contacts.destroy` | — | `/admin` へリダイレクト |
+| GET | `/contacts/export` | `ContactController@export` | `contact.export` | `ExportContactRequest` | CSV ファイルをダウンロード |
 | POST | `/admin/tags` | `TagController@store` | `admin.tags.store` | `StoreTagRequest` | `/admin` へリダイレクト |
 | GET | `/admin/tags/{tag}/edit` | `TagController@edit` | `admin.tags.edit` | — | ビュー `admin.tags.edit`（PG05-3） |
 | PUT | `/admin/tags/{tag}` | `TagController@update` | `admin.tags.update` | `UpdateTagRequest` | `/admin` へリダイレクト |
@@ -80,7 +81,7 @@ flowchart LR
     ADMIN -->|"編集"| EDIT
     EDIT -->|"戻る / 更新成功"| ADMIN
     EDIT -->|"更新NG"| EDIT
-    ADMIN -->|"検索・リセット・ページ送り<br>タグ追加・削除"| ADMIN
+    ADMIN -->|"検索・リセット・ページ送り<br>タグ追加・削除<br>エクスポート（CSV をダウンロード）"| ADMIN
     ADMIN -->|"logout（どの管理画面からも）"| LOGIN
     GUEST["未ログインで管理系 URL"] -.->|"リダイレクト"| LOGIN
 ```
@@ -123,6 +124,9 @@ flowchart LR
 | SC-18 | 新しい名前で「追加」 | 一覧と、入力ページのチェックボックスに出る |
 | SC-19 | 「編集」で、今の名前のまま・他のタグの名前・新しい名前で「更新」 | 通る・重複のエラー・一覧に反映、の順 |
 | SC-20 | 「削除」 | 一覧からも、お問い合わせのタグ表示からも消える |
+| **エクスポート** | | |
+| SC-21 | 条件なしで「エクスポート」 | `contacts_YYYYMMDD_His.csv` がダウンロードされる。BOM 付きで、1行目は見出し（ID / 氏名 / 性別 / メール / 電話 / 住所 / 建物 / カテゴリ / 内容 / 作成日時）。2行目から全件が一覧と同じ新しい順に並び、性別・カテゴリは文字 |
+| SC-22 | 2ページ以上になる条件で検索 → 次のページ →「エクスポート」 | 条件に当たる全件（一覧の「of N results」の N 件）が出る |
 
 ---
 
@@ -210,6 +214,27 @@ sequenceDiagram
 | `date` | `created_at` の日付が一致するもの（`whereDate()`）。指定できる形式は `YYYY-MM-DD` だけで、ほかの形式は条件なしの一覧に戻る（D14） |
 
 「山田 太郎」のように姓と名を続けたキーワードは対象外（`CONCAT` などの生 SQL が必要になるため）。
+
+#### エクスポート（`GET /contacts/export`）
+
+「エクスポート」ボタンは、今の検索条件（`request()->query()`）を付けて `/contacts/export` を開く。
+
+- `ContactController@export` は `ExportContactRequest` で検索条件を検証し（D24）、`response()->streamDownload()` の中で `Contact::writeCsv($request->validated(), 出力先)` を呼ぶ。
+- ファイル名は `contacts_YYYYMMDD_His.csv`（ダウンロードした日時）、`Content-Type` は `text/csv; charset=UTF-8`。
+- 条件の扱いと並び順は一覧と同じ（`scopeSearch()`、新しい順）。ページ分けはせず、条件に当たるものをすべて出す（ボタンが一緒に送る `page` は使わない）。条件がなければ全件。
+- 検索条件が不正なときは、条件なしの `/admin` に戻す（D14、D24）。
+
+CSV の形（D25、D26）:
+
+| 項目 | 内容 |
+|---|---|
+| 文字コード | UTF-8（BOM 付き） |
+| 改行 | CRLF |
+| 1行目 | 見出し: ID / 氏名 / 性別 / メール / 電話 / 住所 / 建物 / カテゴリ / 内容 / 作成日時 |
+| 2行目から | 1件1行。氏名は「姓 名」、性別は「男性・女性・その他」、カテゴリは `categories.content`、建物がなければ空欄、作成日時は `Y-m-d H:i:s` |
+| 数式対策 | `=` `+` `-` `@` で始まる値は、先頭に `'` を付ける |
+
+- タグは列に入れない（仕様の列順にないため）。
 
 ### PG05-2 お問い合わせ詳細ページ（`GET /admin/contacts/{contact}`）
 
