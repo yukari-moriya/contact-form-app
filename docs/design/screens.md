@@ -36,9 +36,9 @@
 | メソッド | パス | ルート名 | 内容 |
 |---|---|---|---|
 | GET | `/login` | `login` | ビュー `auth.login`（PG05 ログイン画面） |
-| POST | `/login` | — | ログイン（成功時 `/admin`） |
+| POST | `/login` | `login.store` | ログイン（成功時 `/admin`） |
 | GET | `/register` | `register` | ビュー `auth.register`（PG06 管理者登録画面） |
-| POST | `/register` | — | 登録（成功時 `/admin`） |
+| POST | `/register` | `register.store` | 登録（成功時 `/admin`） |
 | POST | `/logout` | `logout` | ログアウト（`/login` へ、D13） |
 
 - 上の表のほかに、`GET /user/confirm-password`（`password.confirm`）、`POST /user/confirm-password`（`password.confirm.store`）、`GET /user/confirmed-password-status`（`password.confirmation`）も登録される。`features` の設定に関係なく Fortify が必ず登録するパスワード確認用のルートで、このアプリでは使わない。そのままにしておく。
