@@ -79,11 +79,29 @@ class IndexContactRequestTest extends TestCase
         $this->assertSame('選択されたカテゴリーが存在しません', $validator->errors()->first('category_id'));
     }
 
-    public function test_date_rejects_invalid_value(): void
+    public function test_date_accepts_year_month_day_format(): void
     {
-        $validator = $this->validate(['date' => 'abc']);
+        $this->assertTrue($this->validate(['date' => '2026-11-19'])->passes());
+    }
+
+    #[DataProvider('invalidDateProvider')]
+    public function test_date_rejects_other_formats(string $date): void
+    {
+        $validator = $this->validate(['date' => $date]);
 
         $this->assertSame('日付の形式が正しくありません', $validator->errors()->first('date'));
+    }
+
+    public static function invalidDateProvider(): array
+    {
+        return [
+            'スラッシュ区切り' => ['2026/11/19'],
+            '区切りなし' => ['20261119'],
+            '英語表記' => ['19 November 2026'],
+            '時刻つき' => ['2026-11-19 12:00'],
+            '存在しない日付' => ['2026-11-31'],
+            '日付でない文字' => ['abc'],
+        ];
     }
 
     public function test_keyword_accepts_255_characters_and_rejects_256(): void
