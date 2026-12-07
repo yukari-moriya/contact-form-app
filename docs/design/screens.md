@@ -41,6 +41,7 @@
 | POST | `/logout` | `logout` | ログアウト（`/login` へ、D13） |
 
 - 上の表のほかに、`GET /user/confirm-password`（`password.confirm`）、`POST /user/confirm-password`（`password.confirm.store`）、`GET /user/confirmed-password-status`（`password.confirmation`）も登録される。`features` の設定に関係なく Fortify が必ず登録するパスワード確認用のルートで、このアプリでは使わない。そのままにしておく。
+- 開発用の依存 `spatie/laravel-ignition`（`require-dev`）も、エラー画面から使うルート `POST /_ignition/execute-solution`、`GET /_ignition/health-check`、`POST /_ignition/update-config` を登録する。このアプリでは使わない。そのままにしておく。
 
 ---
 
