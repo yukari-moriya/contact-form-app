@@ -63,6 +63,37 @@ class ContactTest extends TestCase
         ]);
     }
 
+    public function test_update_with_tags_updates_attributes_and_replaces_tags(): void
+    {
+        $contact = Contact::factory()->create(['first_name' => '山田']);
+        $tags = Tag::factory()->count(3)->create();
+        $contact->tags()->sync([$tags[0]->id, $tags[1]->id]);
+
+        $contact->updateWithTags(['first_name' => '佐藤'], [$tags[1]->id, $tags[2]->id]);
+
+        $this->assertDatabaseHas('contacts', ['id' => $contact->id, 'first_name' => '佐藤']);
+        $contact->load('tags');
+        $this->assertEqualsCanonicalizing(
+            [$tags[1]->id, $tags[2]->id],
+            $contact->tags->pluck('id')->all()
+        );
+    }
+
+    public function test_update_with_tags_removes_all_tags_when_given_none(): void
+    {
+        $contact = Contact::factory()->create();
+        $contact->tags()->sync(Tag::factory()->count(2)->create()->pluck('id'));
+
+        $contact->updateWithTags(['first_name' => '佐藤'], []);
+
+        $this->assertDatabaseMissing('contact_tag', ['contact_id' => $contact->id]);
+    }
+
+    public function test_per_page_is_20(): void
+    {
+        $this->assertSame(20, (new Contact)->getPerPage());
+    }
+
     public function test_gender_is_cast_to_integer(): void
     {
         $contact = new Contact(['gender' => '2']);

@@ -39,6 +39,8 @@ class Contact extends Model
         'gender' => 'integer',
     ];
 
+    protected $perPage = 20;
+
     public function category(): BelongsTo
     {
         return $this->belongsTo(Category::class);
@@ -81,6 +83,14 @@ class Contact extends Model
             $contact->tags()->sync($tagIds);
 
             return $contact;
+        });
+    }
+
+    public function updateWithTags(array $attributes, array $tagIds): void
+    {
+        DB::transaction(function () use ($attributes, $tagIds) {
+            $this->update($attributes);
+            $this->tags()->sync($tagIds);
         });
     }
 
