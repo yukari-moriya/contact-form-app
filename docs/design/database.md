@@ -117,7 +117,7 @@ erDiagram
 | created_at / updated_at | timestamp | | | | `$table->timestamps()` |
 | （複合制約） | | | | | UNIQUE(contact_id, tag_id) |
 
-- Laravel 標準のテーブル（`password_reset_tokens`、`failed_jobs`、`personal_access_tokens`）はそのまま残す。
+- Laravel 標準のテーブル（`password_reset_tokens`、`failed_jobs`、`personal_access_tokens`）はそのまま残す。`personal_access_tokens` は Sanctum のトークン用で、このアプリでは使わない（API は認証なし。D27）。
 - マイグレーションは `sail artisan make:migration` で作り、`categories` → `contacts` → `tags` → `contact_tag` の順に実行されるようにする（外部キーの参照先を先に作る）。
 
 ## CRUD 表
@@ -138,14 +138,20 @@ erDiagram
 | タグ編集画面 | | | | R | |
 | タグ更新 | | | | U・R（重複チェック） | |
 | タグ削除 | | | | D | D（CASCADE） |
+| API 一覧（AP01） | | R | R | R | R |
+| API 詳細（AP02） | | R | R | R | R |
+| API 作成（AP03） | | R（存在チェック） | C | R（存在チェック） | C |
+| API 更新（AP04） | | R（存在チェック） | U | R（存在チェック） | C・D |
+| API 削除（AP05） | | | D | | D（CASCADE） |
 | シーディング | C | C | C | C | C |
 
 - categories は画面から追加・変更・削除できない。シーダーで入れる固定データ。
-- users と contacts には更新（U）の画面がない（contacts の更新は API のみで、今回は対象外）。
+- users には更新（U）の画面がない。contacts の更新は API（AP04）だけで、画面からはできない。
+- API 更新の contact_tag の C・D は、`sync()` が新しく選ばれたタグを足し（C）、外れたタグを消す（D）もの。
 - 表に書くのは、各機能の目的にあたる操作だけ。次の読み取り（R）は書かない。
   - `auth` ミドルウェアがログイン中のユーザーを users から読む R。管理画面、お問い合わせ詳細・削除、エクスポート、タグの追加・編集画面・更新・削除で、リクエストごとに起きる。
-  - ルートモデルバインディングが対象を取り出す R。お問い合わせ詳細・削除の contacts、タグ編集画面・更新・削除の tags。
-  - 送信で `sync()` が今の紐付けを確かめる contact_tag の R。
+  - ルートモデルバインディングが対象を取り出す R。お問い合わせ詳細・削除と API の詳細・更新・削除の contacts、タグ編集画面・更新・削除の tags。
+  - 送信と API の作成・更新で `sync()` が今の紐付けを確かめる contact_tag の R。
 - ログアウトは users を読むだけで、書き込まない。ログイン画面に「ログイン状態を保存」がなく、シーダーと管理者登録で作るユーザーは `remember_token` が空のため、トークンの付け替え（U）が起きない。
 
 ## モデル
@@ -153,13 +159,14 @@ erDiagram
 | モデル | `$fillable` | リレーション・メソッド |
 |---|---|---|
 | `Category` | `content` | `contacts()`: `hasMany(Contact::class)` |
-| `Contact` | `category_id`, `first_name`, `last_name`, `gender`, `email`, `tel`, `address`, `building`, `detail` | `category()`: `belongsTo(Category::class)`<br>`tags()`: `belongsToMany(Tag::class)->withTimestamps()`<br>`scopeSearch(Builder $query, array $filters)`: [screens.md](screens.md) の「PG05 管理画面」の検索条件<br>`createWithTags(array $attributes, array $tagIds): Contact`（static）: `DB::transaction()` の中で `Contact` を作り、`tags()->sync($tagIds)` で `contact_tag` に記録する<br>`toCsvRow(): array`: CSV の1行分の値（[screens.md](screens.md) の「エクスポート」の CSV の形）<br>`writeCsv(array $filters, $stream): void`（static）: BOM、見出し、条件に当たる全件（`with('category')`、新しい順、`lazy()` で少しずつ読む）を `$stream` に書く |
+| `Contact` | `category_id`, `first_name`, `last_name`, `gender`, `email`, `tel`, `address`, `building`, `detail` | `category()`: `belongsTo(Category::class)`<br>`tags()`: `belongsToMany(Tag::class)->withTimestamps()`<br>`scopeSearch(Builder $query, array $filters)`: [screens.md](screens.md) の「PG05 管理画面」の検索条件<br>`createWithTags(array $attributes, array $tagIds): Contact`（static）: `DB::transaction()` の中で `Contact` を作り、`tags()->sync($tagIds)` で `contact_tag` に記録する<br>`updateWithTags(array $attributes, array $tagIds): void`: `DB::transaction()` の中で自分を `update()` し、`tags()->sync($tagIds)` で紐付けを置き換える<br>`toCsvRow(): array`: CSV の1行分の値（[screens.md](screens.md) の「エクスポート」の CSV の形）<br>`writeCsv(array $filters, $stream): void`（static）: BOM、見出し、条件に当たる全件（`with('category')`、新しい順、`lazy()` で少しずつ読む）を `$stream` に書く |
 | `Tag` | `name` | `contacts()`: `belongsToMany(Contact::class)->withTimestamps()` |
 | `User` | Laravel 標準 | — |
 
 - `contact_tag` に日時の列があるので、`belongsToMany` には `withTimestamps()` を付ける。
 - `Contact` の `gender` は `integer` にキャストする。
 - `Contact` は定数 `GENDER_LABELS`（1:男性、2:女性、3:その他）と `CSV_HEADER`（CSV の見出し）を持つ。
+- `Contact` の `$perPage`（`paginate()` に件数を渡さないときの1ページの件数）は 20 にする。API の一覧で `per_page` を省略したときに使う。管理画面は `paginate(7)` と件数を渡すので変わらない。
 
 ## シーディング
 

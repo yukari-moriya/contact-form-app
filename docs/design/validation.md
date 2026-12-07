@@ -40,6 +40,28 @@
 
 - 仕様のルールは検索と同じ4項目で、`date` だけ仕様の `date` から `date_format:Y-m-d` に変えている（D23）。
 
+## Api\V1\IndexContactRequest（API のお問い合わせ一覧）
+
+| 項目 | ルール | メッセージ |
+|---|---|---|
+| `keyword` | `nullable` / `string` / `max:255` | ※キーワードは255文字以内で入力してください |
+| `gender` | `nullable` / `integer` / `in:1,2,3` | 性別の値が不正です（`integer`・`in`） |
+| `category_id` | `nullable` / `integer` / `exists:categories,id` | 選択されたカテゴリーが存在しません（`integer`・`exists`） |
+| `date` | `nullable` / `date_format:Y-m-d`（D23） | ※日付の形式が正しくありません |
+| `page` | `nullable` / `integer` / `min:1` | ※ページ番号は1以上の整数で指定してください（`integer`・`min`） |
+| `per_page` | `nullable` / `integer` / `min:1` / `max:100` | ※1ページあたりの件数は1〜100の整数で指定してください（`integer`・`min`・`max`） |
+
+- 管理画面の IndexContactRequest は継承しない（D32）。性別は `0` を受け付けず、省略すると絞り込まない。`page`・`per_page` は API だけにある。
+- 検証に失敗したら 422 の JSON を返す（[api.md](api.md) の「エラーの返し方」）。
+
+## Api\V1\StoreContactRequest / Api\V1\UpdateContactRequest（API のお問い合わせ作成・更新）
+
+`Api\V1\StoreContactRequest` は上の StoreContactRequest を継承し、`Api\V1\UpdateContactRequest` は `Api\V1\StoreContactRequest` を継承する。どちらも中身は書かない（D32）。ルール・メッセージは上の StoreContactRequest と同じ。
+
+- 仕様の API のルールは Web の StoreContactRequest と同じで、API で足されるメッセージ（電話番号・性別・カテゴリ・タグ）も同じ文言。
+- 画面の電話番号の3つの枠はないので、`tel` にハイフンなしの数字を直接送る。
+- 検証に失敗したら 422 の JSON を返す（[api.md](api.md) の「エラーの返し方」）。
+
 ## StoreTagRequest / UpdateTagRequest（タグの追加・更新）
 
 | 項目 | ルール | メッセージ |
@@ -80,7 +102,7 @@
 
 ## エラー時の動作
 
-入力チェックで NG、ログイン失敗、未ログインのときの動作は [screens.md](screens.md) の「画面遷移図」。それ以外は次のとおり。
+入力チェックで NG、ログイン失敗、未ログインのときの動作は [screens.md](screens.md) の「画面遷移図」。API のエラーは [api.md](api.md) の「エラーの返し方」。それ以外は次のとおり。
 
 | 状況 | 動作 | 画面 |
 |---|---|---|

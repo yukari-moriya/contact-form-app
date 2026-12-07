@@ -11,6 +11,7 @@
 | [README.md](README.md) | 概要、対象範囲、技術スタック、モジュール構成、決定事項 | 最初に全体をつかむとき |
 | [development.md](development.md) | 開発環境と初期構築、コーディング規約、Git 運用、提出物 | 環境構築・コミット・提出のとき |
 | [screens.md](screens.md) | ルーティング、画面遷移図、操作確認表、画面ごとの処理、認証 | コントローラーとルートを書くとき、ブラウザで確かめるとき |
+| [api.md](api.md) | 公開 API のルーティング、応答の形、エラーの返し方、確認項目 | API を書くとき、HTTP で確かめるとき |
 | [validation.md](validation.md) | 入力チェックとエラーメッセージ、日本語化、エラー時の動作 | FormRequest を書くとき |
 | [database.md](database.md) | ER 図、テーブル定義、CRUD 表、モデル、シーディング | マイグレーション・モデル・シーダーを書くとき |
 | [testing.md](testing.md) | テストの方針、テスト一覧、境界値 | テストを書くとき |
@@ -21,7 +22,7 @@
 
 ### システム
 
-一般ユーザーが使う公開のお問い合わせフォームと、管理者がログインして内容を確認・管理する管理画面からなる Web アプリケーション。
+一般ユーザーが使う公開のお問い合わせフォームと、管理者がログインして内容を確認・管理する管理画面からなる Web アプリケーション。応用要件として、お問い合わせを読み書きできる公開 API も持つ。
 
 - coachtech 基礎学習ターム確認テストの課題。教材で学んだバックエンド技術（Laravel、DB 設計、テスト）を実践的にアウトプットすることが目的。
 - やること: DB 設計、Web ルートの実装、テストの作成。
@@ -29,7 +30,8 @@
 ### アーキテクチャ
 
 - Traditional Web（SSR）構成。Blade テンプレートとセッション認証（Cookie）で動かす。
-- ルートは `routes/web.php`、通常のコントローラーで実装する。
+- 画面のルートは `routes/web.php`、通常のコントローラーで実装する。
+- 公開 API のルートは `routes/api.php` に置き、`Api\V1\ContactController` が JSON を返す。認証はなく、Sanctum は使わない（D27）。詳しくは [api.md](api.md)。
 - Blade テンプレート（`resources/`）は完成品として提供されている（提供リポジトリの main ブランチと同一）。フロントエンドの実装は行わない。
 
 ### 対象範囲
@@ -38,7 +40,7 @@
 |---|---|---|
 | 基本要件 | お問い合わせフォーム（入力・確認・送信・完了）、管理者登録・ログイン・ログアウト、管理画面（一覧・検索・詳細・削除）、タグ管理（追加・編集・削除）、シーディング、テスト | 対象 |
 | 応用要件 | CSV エクスポート（`GET /contacts/export`） | 対象 |
-| 応用要件 | 公開 API（`/api/v1/contacts`、認証なし・Sanctum は使わない） | 対象外（あとで実装） |
+| 応用要件 | 公開 API（`/api/v1/contacts`、認証なし・Sanctum は使わない） | 対象 |
 
 ---
 
@@ -65,10 +67,17 @@
 | 層 | ファイル | 役割 | 区分 |
 |---|---|---|---|
 | ルート | `routes/web.php` | [screens.md](screens.md) の「ルーティング」 | 変更 |
+| | `routes/api.php` | [api.md](api.md) の「ルーティング」。Laravel 初期の `/api/user` は消す（D27） | 変更 |
 | コントローラー | `app/Http/Controllers/ContactController.php`、`AdminController.php`、`TagController.php` | アクションは [screens.md](screens.md) の「ルーティング」 | 新規 |
+| | `app/Http/Controllers/Api/V1/ContactController.php` | アクションは [api.md](api.md) の「ルーティング」 | 新規 |
 | FormRequest | `app/Http/Requests/StoreContactRequest.php`、`IndexContactRequest.php`、`ExportContactRequest.php`、`StoreTagRequest.php`、`UpdateTagRequest.php`、`RegisterRequest.php`、`LoginRequest.php` | [validation.md](validation.md) | 新規 |
+| | `app/Http/Requests/Api/V1/IndexContactRequest.php`、`StoreContactRequest.php`、`UpdateContactRequest.php` | [validation.md](validation.md) | 新規 |
+| リソース | `app/Http/Resources/ContactResource.php`、`CategoryResource.php`、`TagResource.php` | API が返す JSON の形（[api.md](api.md) の「応答の形」） | 新規 |
+| ミドルウェア | `app/Http/Middleware/UnescapeUnicodeInJson.php` | API の JSON の日本語をエスケープしない（D29） | 新規 |
+| | `app/Http/Kernel.php` | `api` グループの先頭に `UnescapeUnicodeInJson` を足す | 変更 |
+| 例外 | `app/Exceptions/Handler.php` | `api/*` のエラーを JSON で返す（D28）。お問い合わせが見つからないときの 404 | 変更 |
 | モデル | `app/Models/Contact.php`、`Category.php`、`Tag.php` | [database.md](database.md) の「モデル」 | 新規 |
-| | `app/Models/User.php` | Laravel 標準のまま | — |
+| | `app/Models/User.php` | Laravel 標準のまま（Sanctum の `HasApiTokens` も残す。D27） | — |
 | Fortify | `app/Actions/Fortify/CreateNewUser.php` | `RegisterRequest` を使って検証し、ユーザーを作る | 生成後に変更 |
 | プロバイダー | `app/Providers/FortifyServiceProvider.php` | ビューの指定、`LoginRequest` の差し替え | 生成後に変更 |
 | | `app/Providers/AppServiceProvider.php` | `preventLazyLoading()` | 変更 |
@@ -84,14 +93,14 @@
 
 ### 依存の向き
 
-- コントローラーは FormRequest とモデルを使う。モデルはコントローラーや FormRequest を知らない。
+- コントローラーは FormRequest とモデルを使う。API のコントローラーは、さらにリソースを使う。モデルはコントローラー・FormRequest・リソースを知らない。
 - ビューに渡すのは、モデル・コレクション・配列だけにする。
 
 ---
 
 ## 決定事項
 
-仕様に書かれていないこと、仕様どうしが矛盾していたこと、仕様から変えたことについての決定。D1〜D22 は 2026-12-05、D23〜D26 は 2026-12-07 に決定。
+仕様に書かれていないこと、仕様どうしが矛盾していたこと、仕様から変えたことについての決定。D1〜D22 は 2026-12-05、D23〜D32 は 2026-12-07 に決定。
 
 | No | 決定 | 理由 |
 |---|---|---|
@@ -100,7 +109,7 @@
 | D3 | 管理者登録の検証は `RegisterRequest` に書き、`CreateNewUser` から使う | 「Fortify の CreateNewUser を使う」と「バリデーションは必ず FormRequest」の両方を満たすため |
 | D4 | 「修正」ボタンは提供 Blade の `history.back()` のまま | Blade は完成品として提供されていて、提供元の最新コミット（採点フィードバック対応）もこの形のため |
 | D5 | ログインの検証は Fortify の `LoginRequest` を継承したクラスに差し替える | Fortify 標準にはメール形式のチェックがなく、バリデーションルールを満たせないため |
-| D6 | 公開 API は今回作らない | あとで実装するため。CSV エクスポートも同じ理由で外していたが、2026-12-07 に追加した |
+| D6 | 応用要件（CSV エクスポート・公開 API）は、基本要件のあとに足す。エクスポートは #20、公開 API は #23 で足した | 機能要件に「基本要件実装後に着手」とあるため。最初は両方を対象外にしていた |
 | D7 | `first_name` = 姓、`last_name` = 名 | 提供 Blade（入力欄の例が「山田」「太郎」の順）に合わせるため |
 | D8 | キーワード検索は姓・名・メールの部分一致。姓名続けた検索はしない | 生 SQL を使わないため。メールは「完全一致・部分一致どちらでも可」なので部分一致にした |
 | D9 | 中間テーブル名は `contact_tag`（単数形） | テーブル仕様書の指定と Laravel の慣習に合わせるため（命名規則の例外） |
@@ -117,7 +126,13 @@
 | D20 | `ContactFactory` は作成日時を過去30日のランダムな日時にする | 全件が同じ日時だと、日付検索と新しい順の並びを確かめられないため |
 | D21 | `main` へのマージは GitHub の PR で行い、本文の一番下に `Closes #<Issue番号>` を書く | マージで Issue が自動で閉じ、Issue と変更の対応が GitHub に残るため |
 | D22 | `.env` は初期構築の DB 設定から変えない。カバレッジは Xdebug ではなく PCOV で測る | Sail のイメージに PCOV が入っていて最初から有効なため。`.env` は秘密情報を含むので、Claude Code からは読み書きしないため |
-| D23 | 日付の検索条件（一覧・エクスポート）は `YYYY-MM-DD` だけを受け付ける（`date_format:Y-m-d`）。仕様の `date` から変える | `date` だと `2026-11-19 12:00` などの形式も通り、該当するお問い合わせがあるのに0件になるため。画面の日付欄は `YYYY-MM-DD` を送る |
+| D23 | 日付の検索条件（一覧・エクスポート・API の一覧）は `YYYY-MM-DD` だけを受け付ける（`date_format:Y-m-d`）。仕様の `date` から変える | `date` だと `2026-11-19 12:00` などの形式も通り、該当するお問い合わせがあるのに0件になるため。画面の日付欄は `YYYY-MM-DD` を送る。API も、仕様の説明が「YYYY-MM-DD」なので合わせた |
 | D24 | `ExportContactRequest` は `IndexContactRequest` を継承し、ルール・メッセージ・不正なときの戻り先（`/admin`）を共有する | 「エクスポート」ボタンは一覧の検索条件をそのまま送るので、片方だけ直してずれるのを防ぐため。不正なときの動きは D14 に合わせた |
 | D25 | CSV の表記: 氏名は「姓 名」（半角スペース）、作成日時は `Y-m-d H:i:s`、建物がなければ空欄、ファイル名は `contacts_YYYYMMDD_His.csv`、改行は CRLF | 仕様に指定がないため。氏名は一覧・詳細の表示に、改行は CSV の標準（RFC 4180）に合わせた |
 | D26 | CSV では、`=` `+` `-` `@` で始まる値の先頭に `'` を付ける | 公開フォームの入力を Excel で開くので、数式として実行されないようにするため |
+| D27 | `routes/api.php` の Laravel 初期の `GET /api/user` は消す。Sanctum（パッケージ、User の `HasApiTokens`、`personal_access_tokens`、`config/sanctum.php`、`GET /sanctum/csrf-cookie`）は Laravel 標準のまま残し、使わない | 仕様で公開 API は認証なし・Sanctum は使わないとされ、`/api/user`（`auth:sanctum`）は仕様にないため。Sanctum を外すと composer・User モデル・マイグレーションまで変わるので、パッケージは残す |
+| D28 | `api/*` へのリクエストは、`Accept` ヘッダーがなくてもエラーを JSON で返す（`Handler::shouldReturnJson()` を上書き） | Laravel 標準では `Accept: application/json` がないと、入力エラーが 422 ではなくリダイレクト（302）になるため |
+| D29 | API の JSON は日本語をエスケープせずに出す（`JSON_UNESCAPED_UNICODE`。`api` グループのミドルウェアで付ける） | 仕様の応答例が日本語のままで、curl やブラウザで確かめるときに読めるようにするため |
+| D30 | API の応答は Laravel 標準の形にする（一覧は `data`・`links`・`meta`。`meta` には仕様の4項目のほか `from`・`to`・`path`・`links` も入る）。日時は ISO 8601 の日本時間（例: `2026-12-07T15:30:00+09:00`） | 仕様に「レスポンスボディの形式は参考例」とあるため。日時は、Laravel 標準の UTC だと、`date` の絞り込みや管理画面と日付がずれて見えるため |
+| D31 | 更新（PUT）で `tag_ids` を省略するか空にすると、紐付いたタグをすべて外す | PUT は全体を置き換える操作で、仕様が「タグを同期する」としているため |
+| D32 | API の `StoreContactRequest` は Web の `StoreContactRequest` を継承し、`UpdateContactRequest` はそれを継承する（どちらも中身は書かない）。API の `IndexContactRequest` は継承せずに作る | 作成・更新は仕様のルールとメッセージが Web と同じで、片方だけ直してずれるのを防ぐため（D24 と同じ考え）。一覧は、性別の範囲と `page`・`per_page` が Web と違うため |

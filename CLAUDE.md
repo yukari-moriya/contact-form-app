@@ -7,9 +7,10 @@ COACHTECH お問い合わせフォーム（FashionablyLate）。Laravel 10 / PHP
 
 | 作業 | 読むファイル |
 |---|---|
-| 全体像・決定事項（D1〜D22） | `docs/design/README.md` |
+| 全体像・決定事項（D1〜D32） | `docs/design/README.md` |
 | 環境構築・コーディング規約・Git | `docs/design/development.md` |
 | ルート・コントローラー・認証 | `docs/design/screens.md` |
+| 公開 API（ルート・応答の形・エラー・確認項目） | `docs/design/api.md` |
 | FormRequest・エラーメッセージ | `docs/design/validation.md` |
 | マイグレーション・モデル・シーダー | `docs/design/database.md` |
 | テスト | `docs/design/testing.md` |
@@ -31,6 +32,7 @@ COACHTECH お問い合わせフォーム（FashionablyLate）。Laravel 10 / PHP
 - DB の作り直し: `./vendor/bin/sail artisan migrate:fresh --seed`
 - Vite: `./vendor/bin/sail npm run dev`（ビルドだけ: `./vendor/bin/sail npm run build`）
 - ブラウザ確認（操作確認表の SC-xx）: `uat` スキルで行う。Vite の起動と後片付けも、そのスキルに従う
+- API の確認（`api.md` の確認項目 API-xx）: `curl` で `http://localhost/api/v1/...` に送る
 - 受け入れ（受け入れの Issue）: `acceptance` スキルで行う。操作確認表の確認は、その中で `uat` スキルを使う
 
 ## 守ること
@@ -46,7 +48,6 @@ COACHTECH お問い合わせフォーム（FashionablyLate）。Laravel 10 / PHP
 - `first_name` は姓、`last_name` は名（D7）。
 - `laravel-lang/*` は入れない。
 - `config/app.php` の `fallback_locale` は `en` のままにする。`ja` にすると、作らない `lang/ja/pagination.php` のせいでページ送りに `pagination.previous` がそのまま出る（D16）。
-- 公開 API は作らない（あとで実装する。D6）。
 
 ## Git
 

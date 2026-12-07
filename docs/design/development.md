@@ -216,8 +216,8 @@ Laravel の標準命名規則に従う（書式は PSR-12、クラス・メソ�
 
 ### コントローラーの責務とロジックの置き場所
 
-- コントローラーは「FormRequest で検証済みの値を受け取る → モデルを呼ぶ → ビューかリダイレクトを返す」だけにする。
-- 検索条件の組み立ては `Contact::scopeSearch()`、お問い合わせとタグの保存は `Contact::createWithTags()` に置く。
+- コントローラーは「FormRequest で検証済みの値を受け取る → モデルを呼ぶ → ビュー・リダイレクト・ダウンロード・JSON（API のリソース）のどれかを返す」だけにする。
+- 検索条件の組み立ては `Contact::scopeSearch()`、お問い合わせとタグの保存は `Contact::createWithTags()`、更新は `Contact::updateWithTags()` に置く。
 - サービスクラスは作らない。
 
 ### FormRequest
@@ -229,7 +229,7 @@ Laravel の標準命名規則に従う（書式は PSR-12、クラス・メソ�
 
 - 認証やバリデーションなどは、機能要件で指定された技術（Fortify、FormRequest など）で実装する。それ以外の方法で実装しない。
 - 開発言語は教材で学んだもの（PHP）を使う。
-- ルーティングは画面設計の画面定義に従う（[screens.md](screens.md) の「ルーティング」）。
+- ルーティングは画面設計の画面定義に従う（[screens.md](screens.md) の「ルーティング」）。API は API 仕様書に従う（[api.md](api.md) の「ルーティング」）。
 
 ---
 
@@ -257,8 +257,8 @@ Laravel の標準命名規則に従う（書式は PSR-12、クラス・メソ�
 | ER 図 | [database.md](database.md) の Mermaid をそのまま載せる。1対多・多対多の関係が正しく描けていること |
 | 環境構築手順 | リポジトリを clone した人が誰でも構築できるように書く（clone → Docker で `composer install` → `cp .env.example .env` → `sail up -d` → `key:generate` → `migrate --seed` → `npm install` → `npm run dev`）。ログイン用アカウント（`test@example.com` / `password`）も書く |
 | 使用技術 | PHP 8.2、Laravel 10、MySQL 8.0、Laravel Fortify、Docker / Laravel Sail、phpMyAdmin、Vite、Tailwind CSS、Alpine.js、Nginx（本番環境を想定。開発環境は Laravel Sail） |
-| 開発環境 URL | お問い合わせフォーム `http://localhost/`、管理画面 `http://localhost/admin`、管理者登録 `http://localhost/register`、phpMyAdmin `http://localhost:8080` |
-| API エンドポイント一覧 | API を実装したときに追記する |
+| 開発環境 URL | お問い合わせフォーム `http://localhost/`、管理画面 `http://localhost/admin`、管理者登録 `http://localhost/register`、公開 API `http://localhost/api/v1/contacts`、phpMyAdmin `http://localhost:8080` |
+| API エンドポイント一覧 | メソッド・パス・概要。[api.md](api.md) の「ルーティング」の5本 |
 | 作成者 | 本人の名前（本人が記入） |
 
 ### 提出前の確認
