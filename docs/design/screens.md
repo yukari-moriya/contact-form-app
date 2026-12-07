@@ -205,7 +205,7 @@ sequenceDiagram
 | `keyword` | `first_name`、`last_name`、`email` のどれかに部分一致（D8）。`%`、`_`、`\` は文字そのものとして探す |
 | `gender` | 1〜3 なら一致するもの。0 または未指定なら絞り込まない |
 | `category_id` | 一致するもの |
-| `date` | `created_at` の日付が一致するもの（`whereDate()`） |
+| `date` | `created_at` の日付が一致するもの（`whereDate()`）。指定できる形式は `YYYY-MM-DD` だけで、ほかの形式は条件なしの一覧に戻る（D14） |
 
 「山田 太郎」のように姓と名を続けたキーワードは対象外（`CONCAT` などの生 SQL が必要になるため）。
 
