@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -36,6 +37,31 @@ class Contact extends Model
     public function tags(): BelongsToMany
     {
         return $this->belongsToMany(Tag::class)->withTimestamps();
+    }
+
+    public function scopeSearch(Builder $query, array $filters): void
+    {
+        if (isset($filters['keyword'])) {
+            $pattern = '%'.addcslashes($filters['keyword'], '%_\\').'%';
+
+            $query->where(function (Builder $query) use ($pattern) {
+                $query->where('first_name', 'like', $pattern)
+                    ->orWhere('last_name', 'like', $pattern)
+                    ->orWhere('email', 'like', $pattern);
+            });
+        }
+
+        if (! empty($filters['gender'])) {
+            $query->where('gender', $filters['gender']);
+        }
+
+        if (isset($filters['category_id'])) {
+            $query->where('category_id', $filters['category_id']);
+        }
+
+        if (isset($filters['date'])) {
+            $query->whereDate('created_at', $filters['date']);
+        }
     }
 
     public static function createWithTags(array $attributes, array $tagIds): Contact
