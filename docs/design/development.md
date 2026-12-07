@@ -235,7 +235,7 @@ Laravel の標準命名規則に従う（書式は PSR-12、クラス・メソ�
 
 ## Git 運用
 
-- `main` ブランチに加え、Issue ごとにブランチを作る。ブランチ名は `feature/<Issue番号>-<内容>`（例: `feature/3-contact-form`）。
+- `main` ブランチに加え、Issue ごとにブランチを作る。ブランチ名は、実装の Issue は `feature/<Issue番号>-<内容>`（例: `feature/3-contact-form`）、受け入れの Issue は `chore/<Issue番号>-acceptance`（例: `chore/17-acceptance`）。
 - `main` へのマージは GitHub の PR で行う。PR の本文の一番下に `Closes #<Issue番号>` を書き、マージで Issue が閉じるようにする（D21）。
 - PR がマージされたら、`main` を pull してマージ済みのローカルブランチを消し、Issue の「やること」「完了条件」のチェックボックスにチェックを付ける。
 - 設計書（`docs/`）の変更は `main` に直接コミットする。

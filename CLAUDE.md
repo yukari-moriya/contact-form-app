@@ -50,7 +50,7 @@ COACHTECH お問い合わせフォーム（FashionablyLate）。Laravel 10 / PHP
 ## Git
 
 - 設計書（`docs/`）と `CLAUDE.md` の変更は main に直接コミットする。
-- 実装は Issue ごとにブランチを作る。ブランチ名は `feature/<Issue番号>-<内容>`（例: `feature/3-contact-form`）。
+- Issue ごとにブランチを作る。ブランチ名は、実装の Issue は `feature/<Issue番号>-<内容>`（例: `feature/3-contact-form`）、受け入れの Issue は `chore/<Issue番号>-acceptance`（例: `chore/17-acceptance`）。
 - main へのマージは GitHub の PR で行う。PR の本文の一番下に `Closes #<Issue番号>` を書く。
 - PR がマージされたら、main を pull してマージ済みのローカルブランチを消し、Issue の「やること」「完了条件」のチェックボックスにチェックを付ける。
 - コミットメッセージは `feat:` / `fix:` / `test:` / `docs:` / `chore:` のあとに、何をしたかを日本語で書く。
