@@ -6,7 +6,7 @@
 
 | 項目 | 結果 |
 |---|---|
-| 対象 | ブランチ `chore/17-acceptance`（`198989c`。`main` と同じ位置。`origin/main` は1つ前の `64d1a20`） |
+| 対象 | ブランチ `chore/17-acceptance`（`198989c`。`main`・`origin/main` と同じ位置） |
 | 前提 | `sail artisan migrate:fresh --seed` 直後の DB（users 1 / categories 5 / tags 5 / contacts 20 / contact_tag 36） |
 | ① 操作確認表 × 動いているアプリ（UAT） | SC-01〜SC-22 の 22 件すべて「満たす」 |
 | ② 機能一覧 × 実物のルート | ズレ 4 件（前回から保留中の API まわり 3 件、前回見落としていた Fortify のルート名 1 件）。今回足したエクスポートのルートは表どおり。「作らないもの」はすべて作られていない |
@@ -134,7 +134,7 @@
 | 4 | `POST /login`・`POST /register` のルート名が設計書にない | 設計書を実物に合わせた | `screens.md` の認証のルート表に `login.store`・`register.store` を書いた |
 | 5 | CRUD 表に `/api/user` と `personal_access_tokens` がない | 保留 | 1 と同じ |
 
-- 設計書の修正は `198989c docs: Fortify の POST ルートのルート名を書く` で main にコミットした。main はまだ push していない。
+- 設計書の修正は `198989c docs: Fortify の POST ルートのルート名を書く` で main にコミットし、push 済み。
 - アプリのコードは変えていない。UAT で見つかったズレはなかった。
 
 ---
@@ -169,7 +169,7 @@
 | 項目 | 状態 |
 |---|---|
 | ブランチ | `chore/17-acceptance`（`198989c`）。`main` と同じ位置。`chore/17-acceptance` はリモートに push していない |
-| main | 設計書の修正 `198989c` の分だけ `origin/main`（`64d1a20`）より先にある。push していない |
+| main | 設計書の修正 `198989c` を含めて push 済み。`origin/main` と同じ位置 |
 | 作業ツリー | この報告書を書く前の時点で変更なし |
 | コンテナ | laravel.test・mysql（healthy）・phpmyadmin が起動中。`http://localhost` は 200 |
 | Vite | 開発サーバー（ポート 5173）は今回の作業の前から動いていて、200 を返す。止めていない。`public/hot` がないので、画面は `public/build` のビルド済み資産を読む |
