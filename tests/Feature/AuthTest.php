@@ -119,6 +119,7 @@ class AuthTest extends TestCase
             'email is empty' => [['email' => '', 'password' => 'password'], 'email', 'メールアドレスを入力してください'],
             'email is not an address' => [['email' => 'test', 'password' => 'password'], 'email', 'メールアドレスはメール形式で入力してください'],
             'password is empty' => [['email' => 'admin@example.com', 'password' => ''], 'password', 'パスワードを入力してください'],
+            'password is not a string' => [['email' => 'admin@example.com', 'password' => ['password']], 'password', 'パスワードは文字列で入力してください'],
         ];
     }
 
