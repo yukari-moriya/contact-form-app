@@ -12,7 +12,7 @@ class StoreTagRequestTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function validate(string $name): \Illuminate\Validation\Validator
+    private function validate(mixed $name): \Illuminate\Validation\Validator
     {
         $request = new StoreTagRequest;
 
@@ -45,5 +45,12 @@ class StoreTagRequestTest extends TestCase
         $validator = $this->validate('要望');
 
         $this->assertSame('そのタグ名は既に使用されています', $validator->errors()->first('name'));
+    }
+
+    public function test_name_rejects_non_string(): void
+    {
+        $validator = $this->validate(['要望']);
+
+        $this->assertSame('タグ名は文字列で入力してください', $validator->errors()->first('name'));
     }
 }

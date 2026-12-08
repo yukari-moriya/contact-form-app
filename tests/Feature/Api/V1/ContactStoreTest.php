@@ -125,4 +125,19 @@ class ContactStoreTest extends TestCase
             ->assertJsonValidationErrors(['first_name' => '姓を入力してください']);
         $this->assertStringContainsString('姓を入力してください', $response->getContent());
     }
+
+    public function test_non_string_values_return_422_with_japanese_messages(): void
+    {
+        $response = $this->postJson(route('api.v1.contacts.store'), $this->validData([
+            'first_name' => 123,
+            'tel' => 9012345678,
+        ]));
+
+        $response->assertUnprocessable()
+            ->assertJsonValidationErrors([
+                'first_name' => '姓は文字列で入力してください',
+                'tel' => '電話番号は文字列で入力してください',
+            ]);
+        $this->assertDatabaseCount('contacts', 0);
+    }
 }

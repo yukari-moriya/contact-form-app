@@ -22,7 +22,7 @@ class UpdateTagRequestTest extends TestCase
         $this->tag = Tag::factory()->create(['name' => '質問']);
     }
 
-    private function validate(string $name): \Illuminate\Validation\Validator
+    private function validate(mixed $name): \Illuminate\Validation\Validator
     {
         $request = UpdateTagRequest::create('/admin/tags/'.$this->tag->id, 'PUT');
         $route = (new Route('PUT', '/admin/tags/{tag}', []))->bind($request);
@@ -63,5 +63,12 @@ class UpdateTagRequestTest extends TestCase
         $validator = $this->validate('');
 
         $this->assertSame('タグ名を入力してください', $validator->errors()->first('name'));
+    }
+
+    public function test_name_rejects_non_string(): void
+    {
+        $validator = $this->validate(['要望']);
+
+        $this->assertSame('タグ名は文字列で入力してください', $validator->errors()->first('name'));
     }
 }

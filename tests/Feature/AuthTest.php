@@ -73,12 +73,14 @@ class AuthTest extends TestCase
     {
         return [
             'name is empty' => [['name' => ''], 'name', 'お名前を入力してください'],
+            'name is not a string' => [['name' => ['山田']], 'name', 'お名前は文字列で入力してください'],
             'email is empty' => [['email' => ''], 'email', 'メールアドレスを入力してください'],
             'email is not an address' => [['email' => 'test'], 'email', 'メールアドレスはメール形式で入力してください'],
             'email is already registered' => [['email' => 'taken@example.com'], 'email', 'そのメールアドレスは既に登録されています'],
             'password is empty' => [['password' => '', 'password_confirmation' => ''], 'password', 'パスワードを入力してください'],
             'password has seven characters' => [['password' => '1234567', 'password_confirmation' => '1234567'], 'password', 'パスワードは8文字以上で入力してください'],
             'password confirmation does not match' => [['password_confirmation' => 'different'], 'password', 'パスワードと一致しません'],
+            'password is not a string' => [['password' => ['password1'], 'password_confirmation' => ['password1']], 'password', 'パスワードは文字列で入力してください'],
         ];
     }
 
