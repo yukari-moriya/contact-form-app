@@ -15,6 +15,7 @@
 | ズレへの対応 | 新しいズレはない。前回から持ち越した保留もない |
 | テスト | 243 passed（567 assertions）、カバレッジ 99.7% |
 | 整形（Pint） | passed |
+| PR のあとの追加の確認 | 前回まで確かめていなかった API の 429・500、D26 の `'`（画面から）、CSV を Excel で開いたときの見え方は、すべて「満たす」。SC-05 で入力が消える条件を1つ再現したが、手元のブラウザで一度残らなかった原因は特定できていない |
 
 ---
 
@@ -206,24 +207,59 @@
 
 ---
 
+## PR のあとで追加で確かめたこと
+
+PR #26 を出したあとで、「確かめていないこと」に書いていたものを確かめた。証拠は `uat-shots/acceptance-7/extra/` にある。
+
+| 確かめたこと | 期待する結果 | 実際に確かめた値 | 判定 | 証拠 |
+|---|---|---|---|---|
+| API の回数制限 | 429。Laravel 標準の JSON（`api.md` の「エラーの返し方」） | `GET /api/v1/contacts` を続けて送ると、1〜60回目は 200、61回目は 429。本文は `{"message": "Too Many Attempts.", ...}`（開発環境なので `exception` なども入る）、`Content-Type: application/json`。ヘッダーは `Retry-After: 56`、`X-RateLimit-Limit: 60`、`X-RateLimit-Remaining: 0` | 満たす | extra/01-API-429-GET.txt |
+| API のサーバー内部エラー | 500。Laravel 標準の JSON。`APP_DEBUG=true` では `exception`・`file`・`line`・`trace` も入る | tinker の中だけで、例外を投げるルートを `api` ミドルウェア付きで足し、HTTP カーネルに `GET` を渡した（ファイルと DB は変えていない。あとで `curl` すると 404）。`app.debug` が true: 500、`application/json`、キーは message・exception・file・line・trace。false: 500、本文は `{"message": "Server Error"}` だけ。例外は `storage/logs/laravel.log` に2件記録された（git の対象外） | 満たす | extra/02-API-500-tinker.txt |
+| `=` `+` `-` `@` で始まる値に `'` を付ける（D26）を画面から | CSV で先頭に `'` が付く | 入力フォームから、姓「=受入」、名「+式」、メール「+uat7-formula@example.com」、住所「-東京都渋谷区1-1-1」、建物名「@ビル101」、内容「=SUM(1,2)」で送った（id 25）。DB には入力どおりの値が入る。エクスポートした CSV では、氏名 `'=受入 +式`、メール `'+uat7-formula@example.com`、住所 `'-東京都渋谷区1-1-1`、建物 `'@ビル101`、内容 `'=SUM(1,2)`。ほかの行に `'` で始まる値はない | 満たす | extra/03-D26-admin-list.png, extra/03-D26-contacts_20261208_231504.csv |
+| CSV を Excel で開いたときの見え方 | 文字化けしない。D26 の値が数式として計算されない | ユーザーが Windows のブラウザでエクスポートし、ダブルクリックで Excel で開いて確かめた。日本語は化けず、id 25 の5つの値は計算されずに文字のまま出た | 満たす | ユーザーの確認 |
+
+### SC-05 で入力が消える条件
+
+最終確認のときに、手元のブラウザで一度、「修正」で戻ると入力が残らなかった。その条件を探した。
+
+Playwright の Google Chrome 157 は `--disable-back-forward-cache` で起動しているので、bfcache（戻るときにページをそのまま残す仕組み）は使われない。この Chrome で、キャッシュの有効・無効（無効は DevTools の「Disable cache」と同じ）と、エラー画面を経由するかどうかを組み合わせた。どれも確認ページまで進んで「修正」で戻り、送信はしていない。
+
+| キャッシュ | エラー画面を経由 | 戻ったページ | 結果 |
+|---|---|---|---|
+| 有効 | しない | キャッシュから（transferSize 0） | すべて残る |
+| 有効 | する（メールを `test` にして1回エラー → メールだけ直す） | キャッシュから。赤字のエラーも残る | すべて残る |
+| 無効 | しない | サーバーから読み直し（transferSize 12491） | すべて残る |
+| 無効 | する | サーバーから読み直し。赤字はない | 姓・名・電話・住所・建物名・内容が空。性別・種類・タグと、エラー画面で打ち直したメールだけ残る |
+
+- 最後の場合に消えるのは、ページをサーバーから読み直すと、エラー画面でサーバーが `old()` で入れた値は戻らず、Chrome が戻すのは打ち直した欄と選択だけだから。
+- ユーザーの普段の Chrome（bfcache あり）で、DevTools の「Disable cache」を入れて同じ操作をすると、入力は残った。
+- このため、手元で一度残らなかった原因は特定できていない。分かったのは、bfcache もキャッシュも使われないときに、エラー画面を経由すると消えること。設計書のとおり、残るかはブラウザ次第（D4）として扱う。証拠は extra/05-SC-05-scenarios.txt、extra/05-SC-05-cache-disabled-after-error-page.png。
+
+### 追加の確認で作って消したデータ
+
+| データ | 作った確認 | 消した方法 |
+|---|---|---|
+| お問い合わせ id 25（タグ「要望」） | D26 を画面から | Excel の確認のあとで、詳細ページの「削除」 |
+
+確認後の件数は users 1 / categories 5 / tags 5 / contacts 20（id 1〜20）/ contact_tag 43 で、確認前と同じ。SC-05 の再現は確認ページから戻るだけで、送信していない。
+
+---
+
 ## 引き渡しの状態
 
 | 項目 | 状態 |
 |---|---|
-| ブランチ | `feature/7-readme-final-check`（`659f03a`）。`main` から5コミット先。リモートに push していない |
+| ブランチ | `feature/7-readme-final-check`。書いた時点で `b251ef8` まで push 済みで、PR #26（main へ）を出している |
 | main | 最終確認の設計書の修正 `478d7cb` を含めて push 済み。`origin/main` と同じ位置 |
 | 作業ツリー | この報告書を書く前の時点で変更なし |
 | コンテナ | laravel.test・mysql（healthy）・phpmyadmin が起動中。`http://localhost` は 200 |
 | Vite | 開発サーバー（ポート 5173）は作業の前から止まっていた。UAT のあいだだけ起動し、止めた。`public/hot` はないので、画面は `public/build` のビルド済み資産を読む（ビルドは 12/5 21:57 で、`resources/` の最後の変更 12/5 17:34 より新しい） |
 | DB | シーダー直後と同じ件数: users 1（`test@example.com`）/ categories 5 / tags 5 / contacts 20 / contact_tag 43。personal_access_tokens 0 |
-| 証拠 | `uat-shots/acceptance-7/` にスクリーンショット 48 枚と CSV 2 つ、`api/` に API の応答 25 ファイル。`.gitignore` 済みで、リポジトリには入らない |
+| 証拠 | `uat-shots/acceptance-7/` にスクリーンショット 48 枚と CSV 2 つ、`api/` に API の応答 25 ファイル、`extra/` に追加の確認の 6 ファイル。`.gitignore` 済みで、リポジトリには入らない |
 
 ### 確かめていないこと
 
-- API の回数制限（1分60回）を超えたときの 429。応答ヘッダーの `X-RateLimit-Limit: 60` だけを見た。
-- API のサーバー内部エラー（500）の形。
-- ダウンロードした CSV を Excel などの表計算ソフトで開いたときの見え方（文字化けしないか）。中身はバイト列と Python の `csv` で確かめた。
-- `=` `+` `-` `@` で始まる値に `'` を付ける処理（D26）は、画面からは確かめていない。シーダーのデータにそう始まる値がなく、CSV の値はすべて DB の値そのままだった。この処理はテスト（`ContactTest`）でだけ確かめた。
-- SC-05 で入力が残るかはブラウザ次第（D4）。Playwright の Chromium でだけ確かめた。
+- API の 500 は、本物のリクエストでは起こしていない。tinker の中で、アプリの例外処理に通して形を見ただけ。
+- SC-05 で、手元のブラウザで一度入力が残らなかった原因（「PR のあとで追加で確かめたこと」）。
 - `.env`・`.env.example` は読んでいない（D22）。
-- ブラウザは Playwright の Chromium だけで確かめた。
+- Firefox・Safari などでは確かめていない。画面は Playwright で動かす Google Chrome と、ユーザーの Chrome（SC-05 と、Excel で開いた CSV のエクスポート）で確かめた。
