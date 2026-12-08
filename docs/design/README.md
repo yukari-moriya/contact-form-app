@@ -74,7 +74,7 @@
 | | `app/Http/Requests/Api/V1/IndexContactRequest.php`、`StoreContactRequest.php`、`UpdateContactRequest.php` | [validation.md](validation.md) | 新規 |
 | リソース | `app/Http/Resources/ContactResource.php`、`CategoryResource.php`、`TagResource.php` | API が返す JSON の形（[api.md](api.md) の「応答の形」） | 新規 |
 | ミドルウェア | `app/Http/Middleware/UnescapeUnicodeInJson.php` | API の JSON の日本語をエスケープしない（D29） | 新規 |
-| | `app/Http/Kernel.php` | `api` グループの先頭に `UnescapeUnicodeInJson` を足す | 変更 |
+| | `app/Http/Kernel.php` | `api` グループの先頭に `UnescapeUnicodeInJson` を足す。コメントアウトした2行を消す（D33） | 変更 |
 | 例外 | `app/Exceptions/Handler.php` | `api/*` のエラーを JSON で返す（D28）。お問い合わせが見つからないときの 404 | 変更 |
 | モデル | `app/Models/Contact.php`、`Category.php`、`Tag.php` | [database.md](database.md) の「モデル」 | 新規 |
 | | `app/Models/User.php` | Laravel 標準のまま（Sanctum の `HasApiTokens` も残す。D27） | — |
@@ -82,14 +82,15 @@
 | プロバイダー | `app/Providers/FortifyServiceProvider.php` | ビューの指定、`LoginRequest` の差し替え | 生成後に変更 |
 | | `app/Providers/AppServiceProvider.php` | `preventLazyLoading()` | 変更 |
 | | `app/Providers/RouteServiceProvider.php` | `HOME = '/admin'` | 変更 |
+| コンソール | `app/Console/Kernel.php` | コメントアウトした行を消す（D33） | 変更 |
 | 設定 | `config/fortify.php` | [screens.md](screens.md) の「認証（Fortify）」 | 生成後に変更 |
-| | `config/app.php` | [development.md](development.md) の「設定値」 | 変更 |
+| | `config/app.php` | [development.md](development.md) の「設定値」。コメントアウトした `BroadcastServiceProvider` の行を消す（D33） | 変更 |
 | DB | マイグレーション4つ、シーダー4つと `DatabaseSeeder`、ファクトリー3つ | [database.md](database.md) | 新規・変更 |
 | 言語 | `lang/ja/auth.php`、`lang/ja/validation.php` | [validation.md](validation.md) の「日本語化」 | 新規 |
 | | `lang/en/*` | `lang:publish` で出たものを英語のフォールバックとして残す | 新規 |
 | ビルド・環境 | `vite.config.js`、`compose.yaml`、`.env.example` | [development.md](development.md) | 変更 |
 | テスト | [testing.md](testing.md) の「テスト一覧」の各ファイル | | 新規 |
-| 削除 | Fortify が生成する使わない Action（`ResetUserPassword`、`UpdateUserPassword`、`UpdateUserProfileInformation`、`PasswordValidationRules`）と `FortifyServiceProvider` 内のその登録（2段階認証用の `two-factor` 回数制限と `redirectUserForTwoFactorAuthenticationUsing`、ログイン用の `RateLimiter::for('login', ...)` も含む）、2段階認証用マイグレーション（`add_two_factor_columns_to_users_table`）、`tests/Unit/ExampleTest.php`、`tests/Feature/ExampleTest.php`、提供リポジトリのクローン（`Preparedblade-ConfirmationTest-ContactForm/`） | | 削除 |
+| 削除 | Fortify が生成する使わない Action（`ResetUserPassword`、`UpdateUserPassword`、`UpdateUserProfileInformation`、`PasswordValidationRules`）と `FortifyServiceProvider` 内のその登録（2段階認証用の `two-factor` 回数制限と `redirectUserForTwoFactorAuthenticationUsing`、ログイン用の `RateLimiter::for('login', ...)` も含む）、2段階認証用マイグレーション（`add_two_factor_columns_to_users_table`）、`tests/Unit/ExampleTest.php`、`tests/Feature/ExampleTest.php`、提供リポジトリのクローン（`Preparedblade-ConfirmationTest-ContactForm/`）、Laravel の初期状態にある使わないファイル（`app/Providers/BroadcastServiceProvider.php`、`app/Http/Middleware/TrustHosts.php`、`routes/channels.php`。D33） | | 削除 |
 
 ### 依存の向き
 
@@ -100,7 +101,7 @@
 
 ## 決定事項
 
-仕様に書かれていないこと、仕様どうしが矛盾していたこと、仕様から変えたことについての決定。D1〜D22 は 2026-12-05、D23〜D32 は 2026-12-07 に決定。
+仕様に書かれていないこと、仕様どうしが矛盾していたこと、仕様から変えたことについての決定。D1〜D22 は 2026-12-05、D23〜D32 は 2026-12-07、D33・D34 は 2026-12-08 に決定。D8 は 2026-12-08 に見直した。
 
 | No | 決定 | 理由 |
 |---|---|---|
@@ -111,7 +112,7 @@
 | D5 | ログインの検証は Fortify の `LoginRequest` を継承したクラスに差し替える | Fortify 標準にはメール形式のチェックがなく、バリデーションルールを満たせないため |
 | D6 | 応用要件（CSV エクスポート・公開 API）は、基本要件のあとに足す。エクスポートは #20、公開 API は #23 で足した | 機能要件に「基本要件実装後に着手」とあるため。最初は両方を対象外にしていた |
 | D7 | `first_name` = 姓、`last_name` = 名 | 提供 Blade（入力欄の例が「山田」「太郎」の順）に合わせるため |
-| D8 | キーワード検索は姓・名・メールの部分一致。姓名続けた検索はしない | 生 SQL を使わないため。メールは「完全一致・部分一致どちらでも可」なので部分一致にした |
+| D8 | キーワード検索は姓・名・メールの部分一致。空白（半角・全角）で区切ると、どの語もどれかの項目に部分一致するものを探す（「山田 太郎」で探せる）。空白なしで続けた姓名（「山田太郎」）は探さない | 一覧・詳細は「姓 名」と空白入りで表示するので、表示どおりの名前で探せるようにするため。空白なしの姓名は、生 SQL（`CONCAT`）を使わないと探せないため。メールは「完全一致・部分一致どちらでも可」なので部分一致にした |
 | D9 | 中間テーブル名は `contact_tag`（単数形） | テーブル仕様書の指定と Laravel の慣習に合わせるため（命名規則の例外） |
 | D10 | Fortify の2段階認証用マイグレーションと、使わない Action を削除する | テーブル仕様書と一致させ、使わないファイルを残さないため |
 | D11 | タイムゾーン・言語・Faker の言語は `config/app.php` に直接書く | 環境によって変わらない値のため |
@@ -136,3 +137,5 @@
 | D30 | API の応答は Laravel 標準の形にする（一覧は `data`・`links`・`meta`。`meta` には仕様の4項目のほか `from`・`to`・`path`・`links` も入る）。日時は ISO 8601 の日本時間（例: `2026-12-07T15:30:00+09:00`） | 仕様に「レスポンスボディの形式は参考例」とあるため。日時は、Laravel 標準の UTC だと、`date` の絞り込みや管理画面と日付がずれて見えるため |
 | D31 | 更新（PUT）で `tag_ids` を省略するか空にすると、紐付いたタグをすべて外す | PUT は全体を置き換える操作で、仕様が「タグを同期する」としているため |
 | D32 | API の `StoreContactRequest` は Web の `StoreContactRequest` を継承し、`UpdateContactRequest` はそれを継承する（どちらも中身は書かない）。API の `IndexContactRequest` は継承せずに作る | 作成・更新は仕様のルールとメッセージが Web と同じで、片方だけ直してずれるのを防ぐため（D24 と同じ考え）。一覧は、性別の範囲と `page`・`per_page` が Web と違うため |
+| D33 | Laravel の初期状態にある、コメントアウトしたコード（`app/Http/Kernel.php` の2行、`app/Console/Kernel.php` と `config/app.php` の1行ずつ）と、使わないファイル（`BroadcastServiceProvider`、`TrustHosts`、`routes/channels.php`）を消す | 「不要なコメントアウトを残さない」「使わないファイルを残さない」に合わせるため。D10 と同じ考え |
+| D34 | ログインの `password` に、仕様の「必須」に加えて `string` を付ける | Fortify 標準の検証と同じにするため。付けないと、配列を送ったときに `password_verify()` が型エラーになり 500 を返す |

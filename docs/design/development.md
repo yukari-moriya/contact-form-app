@@ -253,7 +253,7 @@ Laravel の標準命名規則に従う（書式は PSR-12、クラス・メソ�
 | 項目 | 内容 |
 |---|---|
 | プロジェクト名 | COACHTECH お問い合わせフォーム（FashionablyLate） |
-| 概要 | 目的と、実装した機能の概要 |
+| 概要 | 目的と、実装した機能の概要。管理画面の検索で姓と名を続けて探すときは、空白で区切ること（例: 山田 太郎。D8） |
 | ER 図 | [database.md](database.md) の Mermaid をそのまま載せる。1対多・多対多の関係が正しく描けていること |
 | 環境構築手順 | リポジトリを clone した人が誰でも構築できるように書く（clone → Docker で `composer install` → `cp .env.example .env` → `sail up -d` → `key:generate` → `migrate --seed` → `npm install` → `npm run dev`）。ログイン用アカウント（`test@example.com` / `password`）も書く |
 | 使用技術 | PHP 8.2、Laravel 10、MySQL 8.0、Laravel Fortify、Docker / Laravel Sail、phpMyAdmin、Vite、Tailwind CSS、Alpine.js、Nginx（本番環境を想定。開発環境は Laravel Sail） |

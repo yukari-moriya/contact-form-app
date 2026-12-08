@@ -20,7 +20,7 @@
 | 種別 | ファイル（予定） | 内容 |
 |---|---|---|
 | 単体 | `tests/Unit/Requests/IndexContactRequestTest.php` | キーワード・性別・カテゴリ・日付の条件を受け付け、不正な性別の値を拒否する |
-| 単体 | `tests/Unit/Requests/StoreContactRequestTest.php` | 必須項目とタグを受け付け、不正な電話番号の形式を拒否する |
+| 単体 | `tests/Unit/Requests/StoreContactRequestTest.php` | 必須項目とタグを受け付け、不正な電話番号の形式を拒否する。文字列でない値を、日本語の項目名のメッセージで拒否する |
 | 単体 | `tests/Unit/Requests/StoreTagRequestTest.php` | タグ名の必須・文字数制限・重複禁止 |
 | 単体 | `tests/Unit/Requests/UpdateTagRequestTest.php` | 自分の今の名前は維持でき、他のタグが使っている名前は拒否する |
 | 単体 | `tests/Unit/Models/CategoryTest.php` | 1つのカテゴリから複数のお問い合わせを取得できる（hasMany） |
@@ -30,11 +30,11 @@
 | 機能 | `tests/Feature/AdminAccessTest.php` | 認証済みなら `/admin` を表示でき、未認証なら `/login` へリダイレクトされる |
 | 機能 | `tests/Feature/ContactConfirmTest.php` | 検証に通れば `contact.confirm` が表示され、入力内容（氏名・メール・カテゴリ名など）が出る。エラー時はリダイレクトされエラーが返る |
 | 機能 | `tests/Feature/ContactStoreTest.php` | 検証に通れば contacts に保存され、タグが contact_tag に記録され、`/thanks` へリダイレクトされる。エラー時はリダイレクトされエラーが返る |
-| 機能 | `tests/Feature/AdminSearchTest.php` | キーワード・性別・カテゴリ・日付の絞り込みが効き、7件ごとにページ分けされる |
+| 機能 | `tests/Feature/AdminSearchTest.php` | キーワード（空白で区切った姓名を含む）・性別・カテゴリ・日付の絞り込みが効き、7件ごとにページ分けされる |
 | 機能 | `tests/Feature/AdminContactShowTest.php` | 指定したお問い合わせがカテゴリ情報付きで `admin.show` に表示される |
 | 機能 | `tests/Feature/AdminContactDestroyTest.php` | 削除され、`/admin` へリダイレクトされる |
 | 機能 | `tests/Feature/TagManagementTest.php` | 認証済みなら編集画面の表示・作成・更新・削除ができ、各操作後に `/admin` へリダイレクトされる。未認証なら拒否され `/login` へリダイレクトされる |
-| 機能（任意） | `tests/Feature/AuthTest.php` | 登録・ログイン後に `/admin` へ移る、ログイン失敗時のメッセージ（カバレッジを上げるため） |
+| 機能（任意） | `tests/Feature/AuthTest.php` | 登録・ログイン後に `/admin` へ移る、ログイン失敗時のメッセージ、ログインの `password` に配列を送っても 500 にならない（カバレッジを上げるため） |
 
 ## テスト一覧（応用要件）
 
@@ -73,6 +73,8 @@
 | `page`（API の一覧） | 1、未指定 | 0、数字以外 |
 | 日付検索 | 指定日の 00:00 と 23:59 に作られたもの | 前日の 23:59、翌日の 00:00 に作られたもの（作成日時はテストで固定する） |
 | 日付の形式（検索・エクスポート・API の一覧） | `2026-11-19`、未指定 | `2026/11/19`、`20261119`、`19 November 2026`、`2026-11-19 12:00`、存在しない日付（`2026-11-31`） |
-| キーワード検索 | 姓の一部、名の一部、メールの一部、`_` を含むメールの一部 | どれにも当たらない語では0件。`%`、`_` は任意の文字として扱わない |
+| キーワード検索 | 姓の一部、名の一部、メールの一部、`_` を含むメールの一部、空白（半角・全角）で区切った「姓 名」 | どれにも当たらない語では0件。区切った語のどれかが当たらなければ0件。空白なしの「姓名」は0件。`%`、`_` は任意の文字として扱わない |
+| `string` ルールの項目 | 文字列 | 数値・配列（※の日本語メッセージ。項目名が英語にならない） |
+| `password`（ログイン） | 文字列 | 配列（検証エラーで `/login` に戻る。500 にならない） |
 
 - メールの 255 / 256 文字は、ローカル部を 64 文字、ドメインを 50 文字以内のラベルをドットでつないだものにして組み立てる。63 文字のラベルを 2 つ以上続けると、Laravel の `email` ルールが形式として弾き、`max:255` の境界を確かめられない（`StoreContactRequestTest` で実測）。この組み立てなら、256 文字でも `email` ルールは通り、`max:255` だけが落とす。
