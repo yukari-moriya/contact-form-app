@@ -54,13 +54,15 @@ class Contact extends Model
     public function scopeSearch(Builder $query, array $filters): void
     {
         if (isset($filters['keyword'])) {
-            $pattern = '%'.addcslashes($filters['keyword'], '%_\\').'%';
+            foreach (preg_split('/\s+/u', $filters['keyword'], -1, PREG_SPLIT_NO_EMPTY) as $word) {
+                $pattern = '%'.addcslashes($word, '%_\\').'%';
 
-            $query->where(function (Builder $query) use ($pattern) {
-                $query->where('first_name', 'like', $pattern)
-                    ->orWhere('last_name', 'like', $pattern)
-                    ->orWhere('email', 'like', $pattern);
-            });
+                $query->where(function (Builder $query) use ($pattern) {
+                    $query->where('first_name', 'like', $pattern)
+                        ->orWhere('last_name', 'like', $pattern)
+                        ->orWhere('email', 'like', $pattern);
+                });
+            }
         }
 
         if (! empty($filters['gender'])) {

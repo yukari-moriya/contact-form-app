@@ -220,4 +220,27 @@ class StoreContactRequestTest extends TestCase
 
         $this->assertSame('選択されたタグが存在しません', $validator->errors()->first('tag_ids.1'));
     }
+
+    #[DataProvider('stringFieldProvider')]
+    public function test_non_string_values_are_rejected_with_japanese_messages(string $field, string $message): void
+    {
+        foreach ([12345, ['山田']] as $value) {
+            $validator = $this->validate($this->validData([$field => $value]));
+
+            $this->assertSame($message, $validator->errors()->first($field));
+        }
+    }
+
+    public static function stringFieldProvider(): array
+    {
+        return [
+            '姓' => ['first_name', '姓は文字列で入力してください'],
+            '名' => ['last_name', '名は文字列で入力してください'],
+            'メールアドレス' => ['email', 'メールアドレスは文字列で入力してください'],
+            '電話番号' => ['tel', '電話番号は文字列で入力してください'],
+            '住所' => ['address', '住所は文字列で入力してください'],
+            '建物名' => ['building', '建物名は文字列で入力してください'],
+            'お問い合わせ内容' => ['detail', 'お問い合わせ内容は文字列で入力してください'],
+        ];
+    }
 }

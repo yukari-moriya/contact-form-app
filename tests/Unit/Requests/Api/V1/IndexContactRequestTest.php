@@ -166,4 +166,11 @@ class IndexContactRequestTest extends TestCase
             '数字以外' => ['abc'],
         ];
     }
+
+    public function test_keyword_rejects_non_string(): void
+    {
+        $validator = $this->validate(['keyword' => ['山田']]);
+
+        $this->assertSame('キーワードは文字列で入力してください', $validator->errors()->first('keyword'));
+    }
 }

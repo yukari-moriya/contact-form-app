@@ -26,6 +26,7 @@ class IndexContactRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'keyword.string' => 'キーワードは文字列で入力してください',
             'keyword.max' => 'キーワードは255文字以内で入力してください',
             'gender.integer' => '性別の値が不正です',
             'gender.in' => '性別の値が不正です',
