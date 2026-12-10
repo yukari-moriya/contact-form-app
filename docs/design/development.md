@@ -8,7 +8,8 @@
 
 | サービス（`compose.yaml`） | 内容 | URL |
 |---|---|---|
-| `laravel.test` | PHP 8.2（Sail の 8.2 ランタイム）。Web サーバーは Sail 標準 | `http://localhost/` |
+| `nginx` | Web サーバー（Nginx 1.30）。`public/` のファイルを返し、それ以外を `laravel.test` に転送する（D2） | `http://localhost/` |
+| `laravel.test` | PHP 8.2（Sail の 8.2 ランタイム）。`artisan serve` で Laravel を動かす。ホストには Vite のポートだけを出す | Vite `http://localhost:5173` |
 | `mysql` | MySQL 8.0（`mysql/mysql-server:8.0`） | ホストから `localhost:3306` |
 | `phpmyadmin` | phpMyAdmin | `http://localhost:8080` |
 
@@ -151,10 +152,11 @@ sail artisan migrate:fresh --seed
    - `laravel.test`: `build.context` を `./vendor/laravel/sail/runtimes/8.2`、`image` を `sail-8.2/app` にする
    - `mysql`: `image` を `mysql/mysql-server:8.0` にする
    - 注意: MySQL 8.4 で作られたデータは 8.0 では読めない。切り替えるときは `sail down -v` でボリュームを消してから `sail up -d` し、`sail artisan migrate --seed` で作り直す
-2. Fortify を入れる: `sail composer require laravel/fortify` → `sail artisan fortify:install`
-3. 使わないファイルを削除する（一覧は [README.md](README.md) の「モジュール構成」）。
-4. `sail artisan lang:publish` で英語の言語ファイルを出し、日本語版を作る（[validation.md](validation.md) の「日本語化」）。
-5. 下の「設定値」のとおり、`config/app.php`、`vite.config.js`、`.env.example` を変更する。`.env` は初期構築手順 3 の DB 設定のまま変えない（D22）。
+2. `compose.yaml` に `nginx` サービスを足し、`docker/nginx/default.conf` を作る（D2。下の「Nginx」）。
+3. Fortify を入れる: `sail composer require laravel/fortify` → `sail artisan fortify:install`
+4. 使わないファイルを削除する（一覧は [README.md](README.md) の「モジュール構成」）。
+5. `sail artisan lang:publish` で英語の言語ファイルを出し、日本語版を作る（[validation.md](validation.md) の「日本語化」）。
+6. 下の「設定値」のとおり、`config/app.php`、`vite.config.js`、`.env.example` を変更する。`.env` は初期構築手順 3 の DB 設定のまま変えない（D22）。
 
 ### 設定値
 
@@ -171,6 +173,73 @@ sail artisan migrate:fresh --seed
 | `config/app.php` | `faker_locale` | `ja_JP` |
 | `config/app.php` | `providers` | `FortifyServiceProvider::class` を追加（`fortify:install` はこのプロジェクトの `config/app.php` の書き方に合わず追加しないため、手で足す） |
 | `vite.config.js` | `input` | `resources/js/contact/init.js` を追加（D12） |
+
+### Nginx
+
+ポート 80 で受けるのは `nginx` サービス。`public/` にあるファイルは Nginx が返し、それ以外は `laravel.test` の `artisan serve` に転送する（D2）。Sail の手順（`sail up -d` など）は変わらない。
+
+`compose.yaml`:
+
+- `laravel.test` の `ports` から `'${APP_PORT:-80}:80'` を消す。Vite の `'${VITE_PORT:-5173}:${VITE_PORT:-5173}'` は残す。
+- `laravel.test` のあとに次のサービスを足す。
+
+```yaml
+    nginx:
+        image: 'nginx:1.30-alpine'
+        ports:
+            - '${APP_PORT:-80}:80'
+        volumes:
+            - './docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro'
+            - './public:/var/www/html/public:ro'
+        networks:
+            - sail
+        depends_on:
+            - laravel.test
+```
+
+`docker/nginx/default.conf`:
+
+```nginx
+server {
+    listen 80;
+    root /var/www/html/public;
+
+    proxy_set_header Host $http_host;
+
+    location / {
+        try_files $uri @laravel;
+    }
+
+    location ~ /\. {
+        deny all;
+    }
+
+    location ~ \.php$ {
+        proxy_pass http://laravel.test;
+    }
+
+    location @laravel {
+        proxy_pass http://laravel.test;
+    }
+}
+```
+
+- `try_files $uri @laravel`: `public/` にあるファイル（`favicon.ico`、`robots.txt`、`npm run build` で作る `build/`）は Nginx が返し、ないものは Laravel に渡す。
+- `.php` で終わるパスも Laravel に渡す。`index.php` のソースを Nginx がそのまま返さないようにするため。
+- `.` で始まるファイル（`.htaccess` など）は返さない（403）。
+- `Host` には、ブラウザが送ったホストとポート（`$http_host`）を渡す。渡さないと、Laravel が作る URL（ログイン後のリダイレクト先、ページ送り、API の `links`・`meta.path`）が `http://laravel.test/...` になるため。
+- `TrustProxies` は変えず、`X-Forwarded-*` も送らない。そのため Laravel から見た送り元の IP は `nginx` コンテナになり、IP ごとの回数制限（API の1分60回、ログインの1分5回）は全員で共有になる。開発環境の利用者は1人なので困らない。
+
+確かめ方（`sail up -d` のあと）:
+
+| 確認 | 期待 |
+|---|---|
+| `curl -sI http://localhost/` | `200`、`Server: nginx/1.30.x` |
+| `curl -sI http://localhost/favicon.ico` | `200` |
+| `curl -s http://localhost/index.php` | PHP のソース（`<?php`）が出ない |
+| `curl -sI http://localhost/.htaccess` | `403` |
+| `curl -s http://localhost/api/v1/contacts` | `links`・`meta.path` が `http://localhost/...` |
+| 操作確認表（SC-xx）と API の確認項目（API-xx） | すべて今までどおり（どちらも `http://localhost` に送るので Nginx を通る） |
 
 ---
 
@@ -256,7 +325,7 @@ Laravel の標準命名規則に従う（書式は PSR-12、クラス・メソ�
 | 概要 | 目的と、実装した機能の概要。管理画面の検索で姓と名を続けて探すときは、空白で区切ること（例: 山田 太郎。D8） |
 | ER 図 | [database.md](database.md) の Mermaid をそのまま載せる。1対多・多対多の関係が正しく描けていること |
 | 環境構築手順 | リポジトリを clone した人が誰でも構築できるように書く（clone → Docker で `composer install` → `cp .env.example .env` → `sail up -d` → `key:generate` → `migrate --seed` → `npm install` → `npm run dev`）。ログイン用アカウント（`test@example.com` / `password`）も書く |
-| 使用技術 | PHP 8.2、Laravel 10、MySQL 8.0、Laravel Fortify、Docker / Laravel Sail、phpMyAdmin、Vite、Tailwind CSS、Alpine.js、Nginx（本番環境を想定。開発環境は Laravel Sail） |
+| 使用技術 | PHP 8.2、Laravel 10、MySQL 8.0、Laravel Fortify、Docker / Laravel Sail、phpMyAdmin、Vite、Tailwind CSS、Alpine.js、Nginx |
 | 開発環境 URL | お問い合わせフォーム `http://localhost/`、管理画面 `http://localhost/admin`、管理者登録 `http://localhost/register`、公開 API `http://localhost/api/v1/contacts`、phpMyAdmin `http://localhost:8080` |
 | API エンドポイント一覧 | メソッド・パス・概要。[api.md](api.md) の「ルーティング」の5本 |
 | 作成者 | 本人の名前（本人が記入） |
@@ -265,6 +334,7 @@ Laravel の標準命名規則に従う（書式は PSR-12、クラス・メソ�
 
 - `sail bin pint --test` が「No fixable issues were found」になる。
 - `sail artisan test` がすべて通る。
+- `curl -sI http://localhost/` の `Server` が `nginx` になっている（D2）。
 - テーブル定義が [database.md](database.md) の「テーブル定義」と一致している。確かめるには、`sail artisan tinker` で `Schema::getColumns('<テーブル名>')`、`Schema::getIndexes('<テーブル名>')`、`Schema::getForeignKeys('<テーブル名>')` を見る（この環境では `sail artisan db:table` が何も出力しなかった）。
 - ER 図を README と、スプレッドシートのテーブル仕様書の ER 図欄に貼った。
 - 提出は LMS のテスト一覧画面から行う。

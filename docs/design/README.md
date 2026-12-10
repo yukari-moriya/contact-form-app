@@ -51,8 +51,7 @@
 | PHP | 8.2 | Sail の 8.2 ランタイム |
 | フレームワーク | Laravel 10.x | |
 | DB | MySQL 8.0 | `mysql/mysql-server:8.0` |
-| Web サーバー（開発） | Laravel Sail 標準（コンテナ内の `artisan serve`） | |
-| Web サーバー（本番） | Nginx | 本番環境を想定。本課題では構築しない |
+| Web サーバー | Nginx 1.30（`nginx:1.30-alpine`） | `laravel.test` の `artisan serve` の前に置くリバースプロキシ（D2） |
 | フロントエンド | Vite 5、Tailwind CSS ^3.4.0、Alpine.js 3 | 提供 Blade が使用 |
 | 認証 | Laravel Fortify 1.x | |
 | 開発ツール | Docker、Laravel Sail、phpMyAdmin | |
@@ -89,6 +88,7 @@
 | 言語 | `lang/ja/auth.php`、`lang/ja/validation.php` | [validation.md](validation.md) の「日本語化」 | 新規 |
 | | `lang/en/*` | `lang:publish` で出たものを英語のフォールバックとして残す | 新規 |
 | ビルド・環境 | `vite.config.js`、`compose.yaml`、`.env.example` | [development.md](development.md) | 変更 |
+| | `docker/nginx/default.conf` | [development.md](development.md) の「Nginx」 | 新規 |
 | テスト | [testing.md](testing.md) の「テスト一覧」の各ファイル | | 新規 |
 | 削除 | Fortify が生成する使わない Action（`ResetUserPassword`、`UpdateUserPassword`、`UpdateUserProfileInformation`、`PasswordValidationRules`）と `FortifyServiceProvider` 内のその登録（2段階認証用の `two-factor` 回数制限と `redirectUserForTwoFactorAuthenticationUsing`、ログイン用の `RateLimiter::for('login', ...)` も含む）、2段階認証用マイグレーション（`add_two_factor_columns_to_users_table`）、`tests/Unit/ExampleTest.php`、`tests/Feature/ExampleTest.php`、提供リポジトリのクローン（`Preparedblade-ConfirmationTest-ContactForm/`）、Laravel の初期状態にある使わないファイル（`app/Providers/BroadcastServiceProvider.php`、`app/Http/Middleware/TrustHosts.php`、`routes/channels.php`。D33） | | 削除 |
 
@@ -101,12 +101,12 @@
 
 ## 決定事項
 
-仕様に書かれていないこと、仕様どうしが矛盾していたこと、仕様から変えたことについての決定。D1〜D22 は 2026-12-05、D23〜D32 は 2026-12-07、D33・D34 は 2026-12-08 に決定。D8 は 2026-12-08 に見直した。
+仕様に書かれていないこと、仕様どうしが矛盾していたこと、仕様から変えたことについての決定。D1〜D22 は 2026-12-05、D23〜D32 は 2026-12-07、D33・D34 は 2026-12-08 に決定。D8 は 2026-12-08、D2 は 2026-12-10 に見直した。
 
 | No | 決定 | 理由 |
 |---|---|---|
 | D1 | 開発環境は PHP 8.2 / MySQL 8.0（`mysql/mysql-server:8.0`）に合わせ、phpMyAdmin を足す | 技術スタックの指定どおりにするため。手順どおりに作ると Sail の版の都合で 8.5 / 8.4 になっていた |
-| D2 | Nginx は本番環境の想定とし、開発環境は Sail 標準で作る | 環境構築手順に Nginx がなく、手順の遵守が求められているため |
+| D2 | Web サーバーは Nginx にする。Sail の構成と手順（`sail up -d` など）は変えずに、`compose.yaml` に `nginx` サービスを足してポート 80 で受け、`public/` にないものは `laravel.test` の `artisan serve` に転送する（リバースプロキシ） | 技術スタックの指定が Nginx で、環境構築手順（Sail 標準）の遵守も求められているため。PHP-FPM に替える案は、Sail のイメージを作り直す必要があり、採点する人の PC に別の課題の `sail-8.2/app` が残っているとそれが使われて動かないので採らなかった。最初は Nginx を本番の想定として、開発環境に入れていなかった |
 | D3 | 管理者登録の検証は `RegisterRequest` に書き、`CreateNewUser` から使う | 「Fortify の CreateNewUser を使う」と「バリデーションは必ず FormRequest」の両方を満たすため |
 | D4 | 「修正」ボタンは提供 Blade の `history.back()` のまま | Blade は完成品として提供されていて、提供元の最新コミット（採点フィードバック対応）もこの形のため |
 | D5 | ログインの検証は Fortify の `LoginRequest` を継承したクラスに差し替える | Fortify 標準にはメール形式のチェックがなく、バリデーションルールを満たせないため |
