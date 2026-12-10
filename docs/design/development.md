@@ -248,7 +248,7 @@ Docker Desktop で `sail up -d` のとき、Nginx が `error mounting "…" to r
 
 ### カバレッジ（Xdebug）
 
-カバレッジは教材どおり Xdebug で測る（D22）。教材の手順（`.env` に `XDEBUG_MODE=coverage` を足す → `sail down` → `sail up -d`）が、書いてあるとおりに効くようにする。
+カバレッジは Xdebug で測る（D22）。`.env` に `XDEBUG_MODE=coverage` を足して `sail down` → `sail up -d` するだけで効くようにする。
 
 `compose.yaml` の `laravel.test` の `environment`:
 

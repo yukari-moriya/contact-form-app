@@ -11,7 +11,7 @@
 - テストのメソッド名は、英語の `test_` + snake_case にする（例: `test_category_has_many_contacts`）。
 - モデルのリレーションは、`load()` / `with()` で読んでから `$model->relation` を使って確かめる。`preventLazyLoading` が有効なので、先読みしないと例外になる。
 - 機能テストでは `withoutVite()` を使い、ビルド済みのファイルがなくても動くようにする。
-- カバレッジは教材どおり Xdebug で測る（D22）。`.env` に `XDEBUG_MODE=coverage` を足して `sail down` → `sail up -d` してから、`sail artisan test --coverage` を実行する。PCOV は止めてあるので、`.env` にこの行がないと「Code coverage driver not available」で止まる（[development.md](development.md) の「カバレッジ（Xdebug）」）。
+- カバレッジは Xdebug で測る（D22）。`.env` に `XDEBUG_MODE=coverage` を足して `sail down` → `sail up -d` してから、`sail artisan test --coverage` を実行する。PCOV は止めてあるので、`.env` にこの行がないと「Code coverage driver not available」で止まる（[development.md](development.md) の「カバレッジ（Xdebug）」）。
 - `UpdateTagRequest` の単体テストでは、ルートパラメーター `tag` をテスト側で設定する。
 - API の機能テストは `getJson()`・`postJson()`・`putJson()`・`deleteJson()` を使う。D28（`Accept` ヘッダーがなくても JSON で返す）を確かめるテストだけは `post()` などを使う。
 
