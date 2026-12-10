@@ -241,6 +241,8 @@ server {
 | `curl -s http://localhost/api/v1/contacts` | `links`・`meta.path` が `http://localhost/...` |
 | 操作確認表（SC-xx）と API の確認項目（API-xx） | すべて今までどおり（どちらも `http://localhost` に送るので Nginx を通る） |
 
+Docker Desktop で `sail up -d` のとき、Nginx が `error mounting "…" to rootfs at "/etc/nginx/conf.d/default.conf": … no such file or directory` で起動しないことがある。`default.conf` を1ファイルだけマウントしているため、Docker Desktop がそのために用意するマウント元が消えると起きる（2026-12-10 に一度起きた。何で消えたかは分かっていない）。`sail up -d --force-recreate nginx` でコンテナを作り直すと直る。README の環境構築手順にも書く。
+
 ---
 
 ## コーディング規約
