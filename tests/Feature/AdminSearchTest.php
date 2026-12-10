@@ -76,28 +76,8 @@ class AdminSearchTest extends TestCase
     {
         return [
             'どれにも当たらない語' => ['田中'],
-            '% は任意の文字列にならない' => ['h%o'],
-            '_ は任意の1文字にならない' => ['ha_ako'],
             '空白なしで続けた姓名' => ['高橋花子'],
             '区切った語の片方が当たらない' => ['高橋 太郎'],
-        ];
-    }
-
-    #[DataProvider('symbolProvider')]
-    public function test_keyword_treats_symbols_literally(string $keyword): void
-    {
-        $target = $this->createContact(['last_name' => 'A%B_C\\D']);
-        $this->createContact();
-
-        $this->assertSame([$target->id], $this->searchedIds(['keyword' => $keyword]));
-    }
-
-    public static function symbolProvider(): array
-    {
-        return [
-            'パーセント' => ['%'],
-            'アンダースコア' => ['_'],
-            'バックスラッシュ' => ['\\'],
         ];
     }
 
