@@ -109,6 +109,12 @@ Docker（Docker Compose）が動く環境で、次の順に実行します。
 
    Apple Silicon の Mac で `no matching manifest for linux/arm64/v8` と出たら、`compose.yaml` の `mysql` サービスに `platform: 'linux/amd64'` を足してから、もう一度実行してください。
 
+   Docker Desktop で、Nginx が `error mounting … to rootfs at "/etc/nginx/conf.d/default.conf": … no such file or directory` で起動しないときは、次のコマンドで Nginx のコンテナを作り直してください。
+
+   ```bash
+   ./vendor/bin/sail up -d --force-recreate nginx
+   ```
+
 5. アプリケーションキーを作る
 
    ```bash
