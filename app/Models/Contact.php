@@ -55,7 +55,7 @@ class Contact extends Model
     {
         if (isset($filters['keyword'])) {
             foreach (preg_split('/\s+/u', $filters['keyword'], -1, PREG_SPLIT_NO_EMPTY) as $word) {
-                $pattern = '%'.addcslashes($word, '%_\\').'%';
+                $pattern = '%'.$word.'%';
 
                 $query->where(function (Builder $query) use ($pattern) {
                     $query->where('first_name', 'like', $pattern)
