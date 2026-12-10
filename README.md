@@ -95,7 +95,7 @@ Docker（Docker Compose）が動く環境で、次の順に実行します。
        composer install --ignore-platform-reqs
    ```
 
-3. `.env` を作る（DB の設定は `.env.example` に入っています）
+3. `.env` を作る（DB の設定と、カバレッジ用の `XDEBUG_MODE=coverage` は `.env.example` に入っています）
 
    ```bash
    cp .env.example .env
@@ -148,6 +148,12 @@ Docker（Docker Compose）が動く環境で、次の順に実行します。
 
 ```bash
 ./vendor/bin/sail artisan test
+```
+
+カバレッジは Xdebug で測ります。`.env` に `XDEBUG_MODE=coverage` が要ります（手順 3 の `cp .env.example .env` で入ります）。`.env` にあとから足したときは、`./vendor/bin/sail down` → `./vendor/bin/sail up -d` で反映してください。
+
+```bash
+./vendor/bin/sail artisan test --coverage
 ```
 
 ## 使用技術
