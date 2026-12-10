@@ -8,8 +8,7 @@
 - テスト用 DB は SQLite のメモリ上の DB（`phpunit.xml` に `DB_CONNECTION=sqlite` と `DB_DATABASE=:memory:` を書く。D35）。DB を使うテストは `RefreshDatabase` を使う。
 - 単体テストのうち、バリデーションとモデルのテストは `exists` / `unique` やリレーションで DB を使うので、`Tests\TestCase` を継承する。
 - `sail artisan make:test --unit` で作ると基底クラスが `PHPUnit\Framework\TestCase` になる。DB を使うテストは、作ったあとに `Tests\TestCase` に書き換える。
-- テストのメソッドには PHPDoc で `@test` を付け、名前は何を確かめるかを日本語で書く（例: `/** @test */` を付けた `public function カテゴリから複数のお問い合わせを取得できる(): void`）。
-- データプロバイダーも PHPDoc に `@dataProvider` で書く（`#[DataProvider]` 属性は使わない）。属性が1つでもあると PHPUnit は PHPDoc を読まないので、`@test` が効かず、そのテストは流れない（エラーにもならない）。
+- テストのメソッド名は、英語の `test_` + snake_case にする（例: `test_category_has_many_contacts`）。
 - モデルのリレーションは、`load()` / `with()` で読んでから `$model->relation` を使って確かめる。`preventLazyLoading` が有効なので、先読みしないと例外になる。
 - 機能テストでは `withoutVite()` を使い、ビルド済みのファイルがなくても動くようにする。
 - カバレッジは Xdebug で測る（D22）。`.env` に `XDEBUG_MODE=coverage` を足して `sail down` → `sail up -d` してから、`sail artisan test --coverage` を実行する。PCOV は止めてあるので、`.env` にこの行がないと「Code coverage driver not available」で止まる（[development.md](development.md) の「カバレッジ（Xdebug）」）。
