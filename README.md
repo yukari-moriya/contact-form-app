@@ -153,7 +153,7 @@ Docker（Docker Compose）が動く環境で、次の順に実行します。
 - Docker / Laravel Sail
 - phpMyAdmin
 - Vite、Tailwind CSS、Alpine.js
-- Nginx（本番環境を想定。開発環境は Laravel Sail）
+- Nginx
 
 ## 開発環境 URL
 
