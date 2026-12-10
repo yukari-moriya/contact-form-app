@@ -16,7 +16,7 @@
 | 追加の確認 | IPv6 での接続、Nginx を通した API の 500、D26 を画面から、CSV を Excel で開いたときの見え方、ユーザーの Chrome（Windows）からの表示は、すべて「満たす」 |
 | ズレへの対応 | 新しいズレはない。前回から持ち越した保留もない |
 | 提出前の確認 | `development.md` の「提出前の確認」（Pint・テスト・`Server: nginx`・テーブル定義・ER 図）はすべて満たす。README の手順を clone から試し、最後まで動いた。そのあとで Nginx が一度起動しなかったので、直し方を設計書と README に書いた（#31） |
-| テスト | 243 passed（567 assertions）、カバレッジ 99.7% |
+| テスト | 243 passed（567 assertions）、カバレッジ 99.7%。#33 のあとに Xdebug で測り直し、PCOV で測ったときと同じだった |
 | 整形（Pint） | passed |
 
 ---
@@ -188,21 +188,29 @@
 
 ### テスト（`sail artisan test --coverage`）
 
-- 結果: **243 passed（567 assertions）**、24.80 秒。失敗・スキップなし。終了コード 0。
-- カバレッジ: **Total 99.7%**（testing.md の目標は「70% 超」）。
+- 測り方: Xdebug（D22）。#33（PR #34）で PCOV から変えた。`.env` に `XDEBUG_MODE=coverage` を足して `sail down` → `sail up -d` したあとで、main（`7ff5cc5`）で実行した。
+- 結果: **243 passed（567 assertions）**、16.53 秒。失敗・スキップなし。終了コード 0。
+- カバレッジ: **Total 99.7%**（testing.md の目標は「70% 超」）。PCOV で測った #28 の受け入れのとき（24.80 秒、99.7%）と同じ。
 - テストは DB `testing` を使う（`phpunit.xml`）。テストのあとも開発用 DB の件数は変わっていない（users 1 / categories 5 / tags 5 / contacts 20 / contact_tag 42）。
-- 出力は `uat-shots/acceptance-28/test-coverage.txt`。
+- 出力は `uat-shots/issue-33/test-coverage.txt`。PCOV で測ったときの出力は `uat-shots/acceptance-28/test-coverage.txt`。
 - 100% でないファイル（1つ。前回と同じ）:
 
 | ファイル | カバレッジ | 通らない所 | 理由 |
 |---|---|---|---|
 | `Http/Requests/RegisterRequest` | 94.7% | 11行目 `authorize()` | `CreateNewUser` は `rules()` と `messages()` だけを使うため（D3） |
 
-- #27 は PHP のコードを変えていないので、テストとカバレッジは前回と同じ。
+Xdebug で測っていることの確かめ（`development.md` の「カバレッジ（Xdebug）」。出力は `uat-shots/issue-33/xdebug-checks.txt`）:
+
+| 確認 | 期待 | 実際の値 | 判定 |
+|---|---|---|---|
+| `sail php -r 'echo getenv("XDEBUG_MODE"), " ", ini_get("pcov.enabled"), PHP_EOL;'` | `coverage 0` | `coverage 0` | 満たす |
+| `sail php vendor/bin/phpunit --coverage-text --filter CategoryTest` | 先頭に `Runtime: PHP 8.2.x with Xdebug 3.x` | `Runtime: PHP 8.2.36 with Xdebug 3.5.3`、OK（1 test） | 満たす |
+| `sail artisan test --coverage` | すべて通り、Total が出る | 上のとおり | 満たす |
+| `XDEBUG_MODE=off` で `php artisan test --coverage`（`.env` にこの行がないときの再現。`sail exec -e XDEBUG_MODE=off` で渡した） | 「Code coverage driver not available」で止まる（testing.md） | `ERROR  Code coverage driver not available. Did you set Xdebug's coverage mode?`、終了コード 1 | 満たす |
 
 ### 整形（Pint）
 
-- `sail bin pint --test`（テストのあと）: passed、終了コード 0。
+- `sail bin pint --test`（#33 のあと、main の `7ff5cc5` で）: passed、終了コード 0。
 
 ---
 
@@ -230,12 +238,12 @@
 
 ## 提出前の確認
 
-PR #30 のマージのあとで、`development.md` の「提出前の確認」を行った。
+PR #30 のマージのあとで、`development.md` の「提出前の確認」を行った。テストの行は、#33 で項目が変わったので、そのあとに確かめ直した。
 
 | 確認項目 | 実際に確かめた値 | 判定 |
 |---|---|---|
 | `sail bin pint --test` が通る | PASS（111 files）、終了コード 0 | 満たす |
-| `sail artisan test` がすべて通る | 243 passed（567 assertions） | 満たす |
+| `sail artisan test --coverage` がすべて通り、カバレッジが出る（Xdebug。D22） | 243 passed（567 assertions）、Total 99.7%（「テストと整形」） | 満たす |
 | `curl -sI http://localhost/` の `Server` が `nginx`（D2） | `Server: nginx/1.30.9` | 満たす |
 | テーブル定義が `database.md` と一致 | `Schema::getColumns`・`getIndexes`・`getForeignKeys` で5つのテーブルを見た。型・NOT NULL・UNIQUE（`users.email`、`tags.name`、`contact_tag` の `contact_id` と `tag_id` の組）・外部キー（3つとも ON DELETE CASCADE）が一致。マイグレーションは categories → contacts → tags → contact_tag の順 | 満たす |
 | ER 図を README とスプレッドシートに貼った | README の Mermaid は `database.md` と同じ。スプレッドシートには、ユーザーが貼付済み | 満たす |
@@ -274,6 +282,7 @@ README の環境構築手順を、clone から順に実行した。今の環境�
 
 - D2 の理由から、PHP-FPM 案を採らなかった説明を消した（`d42a6ce`）。「`sail-8.2/app` が残っていると動かない」は、イメージ名を変えれば避けられる話で、正確でなかったため。
 - `development.md` の「Nginx」に、Nginx が起動しないときの直し方を足した（`f5ce068`）。
+- D22 を見直し、カバレッジを PCOV ではなく Xdebug で測ることにした（`3bbaf58`、`eface9e`）。実装は #33（PR #34、`7ff5cc5`）。`compose.yaml` で `.env` の `XDEBUG_MODE` を読むようにし、`docker/php/pcov.ini` で PCOV を止め、`.env.example` に `XDEBUG_MODE=coverage` を足した。
 
 ---
 
@@ -281,19 +290,21 @@ README の環境構築手順を、clone から順に実行した。今の環境�
 
 | 項目 | 状態 |
 |---|---|
-| ブランチ | 作業用のブランチ（`chore/28-acceptance`、`feature/31-readme-nginx-note` など）は、マージのあとでローカルからも GitHub からも消した。残っているのは `main` だけ |
-| main | `e64cb12`（PR #32 のマージ）。この報告書は PR #30（`a497917`）でマージし、「提出前の確認」は main に直接コミットして足した |
-| 作業ツリー | 「提出前の確認」を書く前の時点で変更なし |
-| コンテナ | nginx（ポート 80）・laravel.test（5173）・mysql・phpmyadmin が起動中。`http://localhost` は 200、`Server: nginx/1.30.9`。nginx は、上の「見つかったことと対応」で作り直したコンテナ |
+| ブランチ | 作業用のブランチ（`chore/28-acceptance`、`feature/31-readme-nginx-note`、`feature/33-xdebug-coverage` など）は、マージのあとでローカルからも GitHub からも消した。残っているのは `main` だけ |
+| main | `7ff5cc5`（PR #34 のマージ）。この報告書は PR #30（`a497917`）でマージし、「提出前の確認」と #33 の結果は main に直接コミットして足した |
+| 作業ツリー | この更新を書く前の時点で変更なし |
+| コンテナ | nginx（ポート 80）・laravel.test（5173）・mysql・phpmyadmin が起動中。#33 で `sail down` → `sail up -d` し、全部作り直した。laravel.test は `XDEBUG_MODE=coverage` で、PCOV は止めてある。`http://localhost` は 200、`Server: nginx/1.30.9` |
 | Vite | 開発サーバー（ポート 5173）は作業の前から止まっていた。UAT のあいだだけ起動し、止めた。clone から試したときに clone 側で起動した Vite も止めた。`public/hot` はないので、画面は `public/build` のビルド済み資産を読む（ビルドは 12/5 21:57 で、`resources/` の最後の変更 12/5 17:34 より新しい） |
 | DB | シーダー直後と同じ件数: users 1（`test@example.com`）/ categories 5 / tags 5 / contacts 20 / contact_tag 42。personal_access_tokens 0 |
-| 証拠 | `uat-shots/acceptance-28/` にスクリーンショット 50 枚、CSV 2 つ、Nginx の確認（`nginx-checks.txt`）、テストの出力（`test-coverage.txt`）。`api/` に API の応答 24 ファイル（判定の一覧、01〜19、回数制限、20〜22 の CASCADE）。`extra/` に追加の確認の 5 ファイル。`uat-shots/clone-check/` に、README の手順を clone から試したときのスクリーンショット 3 枚。`.gitignore` 済みで、リポジトリには入らない |
+| 証拠 | `uat-shots/acceptance-28/` にスクリーンショット 50 枚、CSV 2 つ、Nginx の確認（`nginx-checks.txt`）、テストの出力（`test-coverage.txt`）。`api/` に API の応答 24 ファイル（判定の一覧、01〜19、回数制限、20〜22 の CASCADE）。`extra/` に追加の確認の 5 ファイル。`uat-shots/clone-check/` に、README の手順を clone から試したときのスクリーンショット 3 枚。`uat-shots/issue-33/` に、#33 のあとのテストの出力（`test-coverage.txt`）、Xdebug の確かめ（`xdebug-checks.txt`）、Pint の出力（`pint.txt`）。`.gitignore` 済みで、リポジトリには入らない |
 
 ### 確かめていないこと
 
 - API の 500 は、`APP_DEBUG=true`（今の開発環境）の形だけを Nginx を通して確かめた。`false` のときの形（`{"message": "Server Error"}` だけ）は、`.env` を変える必要があるので確かめていない（D22）。前回（#7）に、アプリの中で `app.debug` を切り替えて確かめた結果はある。
 - 前回の報告にある、SC-05 で手元のブラウザで一度入力が残らなかった原因は、特定できていないまま（設計書のとおり、残るかはブラウザ次第。D4）。
-- `.env`・`.env.example` は読んでいない（D22）。
+- `.env`・`.env.example` は読んでいない（D22）。#33 で足した行（`.env.example` は空行と `XDEBUG_MODE=coverage`）は、ユーザーの答えと `git diff --numstat`（2行増え、0行減り）で確かめた。
+- #33 のあと、操作確認表（SC-xx）と API の確認項目（API-xx）は流し直していない。`PHP_INI_SCAN_DIR` と `XDEBUG_MODE=coverage` は画面と API を動かす PHP にも効くが、`/` と `GET /api/v1/contacts` が 200 になることしか確かめていない。確かめるには、`acceptance` スキルで ①・④ をやり直す。
+- README の手順を、#33 のあと clone から試し直していない（`cp .env.example .env` で `XDEBUG_MODE=coverage` が入り、`sail artisan test --coverage` が Xdebug で動くか）。確かめるには、「README の手順を clone から試した」と同じ手順をやり直す。
 - README の手順のうち、イメージのビルド（`sail-8.2/app` がない PC での最初の `sail up -d`）は試していない（ユーザーの判断）。
 - 提出前の確認で Nginx が一度起動しなかった原因（「見つかったことと対応」）。直し方は README に書いた。
 - ブラウザは Google Chrome だけで確かめた（Playwright で動かす Chrome と、ユーザーの Windows の Chrome）。Firefox・Safari などは、手元にないので確かめていない。
