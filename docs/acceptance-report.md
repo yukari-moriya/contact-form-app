@@ -16,6 +16,7 @@
 | 追加の確認 | IPv6 での接続、Nginx を通した API の 500、D26 を画面から、CSV を Excel で開いたときの見え方、ユーザーの Chrome（Windows）からの表示は、すべて「満たす」 |
 | ズレへの対応 | 新しいズレはない。前回から持ち越した保留もない |
 | 提出前の確認 | `development.md` の「提出前の確認」（Pint・テスト・`Server: nginx`・テーブル定義・ER 図）はすべて満たす。README の手順を clone から試し、最後まで動いた。そのあとで Nginx が一度起動しなかったので、直し方を設計書と README に書いた（#31） |
+| #33 のあとの確認 | README の手順を clone から試し、最後まで動いた（`.env.example` の `XDEBUG_MODE=coverage` がコンテナに届き、テストは Xdebug で 99.7%）。① SC-01〜23 の 23 件、④ API-01〜15 の 15 件を流し直し、すべて「満たす」（「#33 のあとの確認」） |
 | テスト | 243 passed（567 assertions）、カバレッジ 99.7%。#33 のあとに Xdebug で測り直し、PCOV で測ったときと同じだった |
 | 整形（Pint） | passed |
 
@@ -286,25 +287,124 @@ README の環境構築手順を、clone から順に実行した。今の環境�
 
 ---
 
+## #33 のあとの確認
+
+カバレッジを Xdebug で測るようにした #33（PR #34）の設定（`XDEBUG_MODE=coverage`、`PHP_INI_SCAN_DIR`）は、画面と API を動かす PHP にも効く。そのため、README の手順を clone から試し直し、①（操作確認表）と ④（API の確認項目）を全行流し直した。#33 で変えたのは `compose.yaml`・`docker/php/pcov.ini`・`.env.example`・README だけで、ルートとコードは変わっていないので、②・③ は流し直していない。
+
+### README の手順を clone から試した
+
+GitHub の main（`7ff5cc5`）を、別の名前のフォルダー（`fl-clone-check`）に clone して試した。今の環境は止めて行った。イメージのビルドは、前回と同じく試していない（手元の `sail-8.2/app` を使った）。
+
+| 手順 | 結果 |
+|---|---|
+| 1. clone | `7ff5cc5`。`docker/php/pcov.ini` も入っている |
+| 2. Docker で `composer install` | 終了コード 0（12 秒） |
+| 3. `cp .env.example .env` | 実行した（中身は読んでいない。D22） |
+| 4. `sail up -d` | nginx・laravel.test・mysql・phpmyadmin が起動。コンテナの中は `XDEBUG_MODE=coverage`、`pcov.enabled=0`。`.env.example` の行がコンテナまで届いた |
+| 5. `key:generate` | APP_KEY が入った |
+| 6. `migrate --seed` | マイグレーション 8 つとシーダー 4 つが成功。users 1 / categories 5 / tags 5 / contacts 20 |
+| 7. `npm install` → `npm run dev` | 終了コード 0。Vite 5.4.21 が起動した。前回と同じく、esbuild の postinstall スクリプトを止めたという npm の警告が出た |
+| 画面 | `http://localhost/`（`Server: nginx/1.30.9`）で、入力 → 確認（電話は `09011112222`）→ 送信 → サンクスページ。`test@example.com` でログインすると `/admin` の先頭に送った1件が出て、logout で `/login` に戻る |
+| API | `GET /api/v1/contacts` は 200、total 21（送った1件を含む）、`links` は `http://localhost/...` |
+| テスト（README の「テスト」） | `sail artisan test --coverage` は 243 passed（567 assertions）、17.18 秒、Total 99.7%。`phpunit` の先頭は `Runtime: PHP 8.2.36 with Xdebug 3.5.3` |
+
+- 手順 6 の前（テーブルがまだない時点）に `/` を開くと 500 だった（ログは見ていない）。README の順に最後まで進めると 200 になった。
+- 確認のあとで、clone 側のコンテナ・ネットワーク・ボリューム・Vite とフォルダーを消し、今の環境を `sail up -d` で戻した（Nginx も問題なく起動した）。
+- 証拠は `uat-shots/issue-33/clone-check/`（スクリーンショット 4 枚、`xdebug-checks.txt`、`test-coverage.txt`）。
+
+### ① 操作確認表 × 動いているアプリ（#33 のあと）
+
+- 方法は上の ① と同じ。URL は `http://localhost`（Nginx）。Vite の開発サーバーは、確認のあいだだけ起動した。
+- `migrate:fresh` はせず、今の DB（シーダー直後と同じ件数: users 1 / categories 5 / tags 5 / contacts 20 / contact_tag 42）で行った。
+- 証拠は `uat-shots/issue-33/screens/`（スクリーンショット 49 枚、CSV 2 つ、`SC-11b-guest-admin-curl.txt`）。
+
+| ID | 期待する結果 | 実際に確かめた値 | 判定 | 証拠 |
+|---|---|---|---|---|
+| SC-01 | 種類とタグの選択肢が5件ずつ | 種類: 1 商品のお届けについて / 2 商品の交換について / 3 商品トラブル / 4 ショップへのお問い合わせ / 5 その他。タグ: 1 質問 / 2 要望 / 3 不具合報告 / 4 ご意見 / 5 その他 | 満たす | SC-01-form-options.png |
+| SC-02 | 建物名・タグ以外の項目の下に赤字のエラー | 8件: 姓を入力してください / 名を入力してください / 性別を選択してください / メールアドレスを入力してください / 電話番号を入力してください / 住所を入力してください / お問い合わせの種類を選択してください / お問い合わせ内容を入力してください。文字色 rgb(220, 38, 38)。建物名・タグにはエラーなし | 満たす | SC-02-empty-errors.png |
+| SC-03 | それぞれのエラー。入力した値は残る | メールアドレスはメール形式で入力してください / 電話番号はハイフンなしの10〜11桁で入力してください / お問い合わせ内容は120文字以内で入力してください。入力欄に `test`、`09`・`1234`・`567`、121文字の内容と、姓名（受入 花子）・性別（女性）・住所・建物名・種類（商品トラブル）・タグ（1・3）が残る | 満たす | SC-03-format-errors-values-kept.png |
+| SC-04 | 性別・種類・タグは文字、電話はつないだ数字 | 受入 花子 / 女性 / uat33@example.com / 09012345678 / 東京都渋谷区千駄ヶ谷1-2-3 / 千駄ヶ谷マンション305 / 商品トラブル / 質問, 不具合報告。hidden の `tel` は `09012345678`、`tag_ids[]` は 1 と 3 | 満たす | SC-04-confirm-page.png |
+| SC-05 | 入力した値が残った状態で入力ページに戻る（残るかはブラウザ次第。D4） | 「修正」で `/`（見出し「Contact」）に戻り、姓名・性別（女性）・メール・電話（`090`・`1234`・`5678`）・住所・建物名・種類（商品トラブル）・タグ（1・3）・内容がすべて残る。エラー表示は0件（SC-04 の前に入力ページを開き直した） | 満たす | SC-05-back-to-form-values-kept.png |
+| SC-06 | サンクスページ → 空の入力ページ。contacts が1件、contact_tag が2件増える | `/thanks` に「お問い合わせありがとうございました」。HOME で `/` に戻り、入力欄と選択はすべて空、エラー0件。contacts 20 → 21、contact_tag 42 → 44（id 27 に質問・不具合報告） | 満たす | SC-06a-thanks.png, SC-06b-home-empty-form.png |
+| SC-07 | 空・7文字・確認用と不一致のそれぞれのエラー | 空: お名前を入力してください / メールアドレスを入力してください / パスワードを入力してください。7文字: パスワードは8文字以上で入力してください（お名前とメールは残る）。不一致: パスワードと一致しません（password 欄の下） | 満たす | SC-07a〜c |
+| SC-08 | `/admin` → `/login` | 登録後 `/admin`（見出し「Admin」、users 1 → 2）。logout 後 `/login`（見出し「Login」） | 満たす | SC-08a, SC-08b |
+| SC-09 | 「ログイン情報が登録されていません」。6回目は回数制限のメッセージ | SC-08 のユーザーで、1回目と5回目: ログイン情報が登録されていません（2〜4回目も同じ操作で、`/login` のまま）。6回目: ログインの試行回数が多すぎます。37 秒後にもう一度お試しください。（メール欄の下）。`test@example.com` に違うパスワード: ログイン情報が登録されていません | 満たす | SC-09a〜c |
+| SC-10 | `/admin` に移る | `test@example.com` / `password` で `http://localhost/admin`（見出し「Admin」） | 満たす | SC-10-login-admin.png |
+| SC-11 | それぞれ `/login`、`/admin` に移る | ログイン中に `/login` → `/admin`（fetch でも `opaqueredirect`）。未ログインの `/admin` は curl で `302 http://localhost/login`。確認の最初に、未ログインのブラウザで `/admin` を開いたときも `/login` に移った | 満たす | SC-11a-logged-in-login-to-admin.png, SC-11b-guest-admin-curl.txt |
+| SC-12 | 7件ずつ出て、Next で次のページへ移れる | 「Showing 1 to 7 of 21 results」で7行。Next の href は `http://localhost/admin?page=2`。押すと「Showing 8 to 14 of 21 results」の7行 | 満たす | SC-12a, SC-12b |
+| SC-13 | 絞り込まれる。ページを移っても条件が残り、リセットで最初の一覧に戻る | キーワード「山本」→ 3件（id 19, 5, 4）。男性 → 6件（id 14, 3, 12, 9, 1, 19）。種類「その他」→ id 4 の1件。2026-11-14 → 3件（id 2, 11, 4）。4つ同時（山本・その他・その他・2026-11-14）→ id 4 の1件。どれも DB と一致。「example」＋女性 →「Showing 1 to 7 of 9 results」、Next で `?keyword=example&gender=2&page=2`「Showing 8 to 9 of 9 results」（2行とも女性）、入力欄に条件が残る。リセット → `/admin`「Showing 1 to 7 of 21 results」、入力欄は空 | 満たす | SC-13a〜h |
+| SC-14 | 条件なしの一覧が出る | `/admin?gender=9` → `/admin` にリダイレクト（fetch で `redirected: true`、最終 URL `/admin`、200）、「Showing 1 to 7 of 21 results」、性別は「性別」（0）のまま、エラー表示なし（D14） | 満たす | SC-14-invalid-gender-unfiltered.png |
+| SC-15 | 性別・種類・タグが文字で出る → 一覧から消える | 自分が送った id 27 で確認。一覧の「詳細」から開き、女性 / 商品トラブル / 質問, 不具合報告。削除後 `/admin`「Showing 1 to 7 of 20 results」で id 27 なし。contacts 21 → 20、contact_tag 44 → 42 | 満たす | SC-15a, SC-15b |
+| SC-16 | 404 | HTTP 404、タイトル「Not Found」、本文の表示「404 NOT FOUND」（Laravel 標準。D18）。`Server: nginx/1.30.9` | 満たす | SC-16-missing-contact-404.png |
+| SC-17 | 追加フォームの下にエラー | 空: タグ名を入力してください。51文字: タグ名は50文字以内で入力してください。「要望」: そのタグ名は既に使用されています。3つとも追加フォームの下に出て、タグは5件のまま | 満たす | SC-17a〜c |
+| SC-18 | 一覧と、入力ページのチェックボックスに出る | 「受入確認」（id 7）がタグ一覧と、入力ページのチェックボックス（value 7）の両方に出る | 満たす | SC-18a, SC-18b |
+| SC-19 | 通る・重複のエラー・一覧に反映、の順 | 編集ページに今の名前「受入確認」が入っている。同じ名前 → エラーなしで `/admin`。「要望」→ `/admin/tags/7/edit` のまま「そのタグ名は既に使用されています」（入力欄に「要望」が残る）。「受入確認（更新）」→ `/admin` のタグ一覧と、お問い合わせ id 28 の詳細のタグ（質問, 受入確認（更新））に反映 | 満たす | SC-19a〜e |
+| SC-20 | 一覧からも、お問い合わせのタグ表示からも消える | タグ一覧と入力ページのチェックボックスが 質問・要望・不具合報告・ご意見・その他 の5件に戻る。id 28 の詳細のタグが「質問, 受入確認（更新）」→「質問」。tags 6 → 5、contact_tag 44 → 43 | 満たす | SC-20a, SC-20b |
+| SC-21 | `contacts_YYYYMMDD_His.csv`。BOM 付き、1行目は見出し、2行目から全件が一覧と同じ新しい順、性別・カテゴリは文字 | 「エクスポート」のリンクは `/contacts/export?`。`contacts_20261210_131024.csv` がダウンロードされた。先頭に BOM（`EF BB BF`）、1行目は ID / 氏名 / 性別 / メール / 電話 / 住所 / 建物 / カテゴリ / 内容 / 作成日時、行末はすべて CRLF（21行）。データ 20 行で、id の並び（15, 14, 20, …, 7, 18）は DB の新しい順に一致。各列の値は DB と一致（違い 0 件）し、性別は 男性・女性・その他、カテゴリは文字。建物のない3件（id 15, 3, 8）は空欄 | 満たす | SC-21-export-all.png, SC-21-contacts_20261210_131024.csv |
+| SC-22 | 条件に当たる全件（「of N results」の N 件） | 「example」＋女性で検索 → Next で `?keyword=example&gender=2&page=2`「Showing 8 to 8 of 8 results」（1行）。「エクスポート」のリンクは `/contacts/export?keyword=example&gender=2&page=2`。`contacts_20261210_131047.csv` のデータは 8 行（id 15, 20, 17, 13, 5, 8, 2, 7）で、DB で同じ条件を引いた 8 件と、並びも値も一致。性別はすべて「女性」 | 満たす | SC-22a-search-page2.png, SC-22b-export-filtered.png, SC-22-contacts_20261210_131047.csv |
+| SC-23 | その人のお問い合わせが出る | 一覧の1ページ目に出ている「小林 裕太」（姓と名の間は半角の空白 U+0020）をそのままキーワードに入れて検索 → id 6 の1件だけ（同じ名の 山本 裕太（id 19）は出ない）。全角の空白の「小林　裕太」→ id 6 の1件、空白なしの「小林裕太」→ 0件（D8 のとおり） | 満たす | SC-23a〜c |
+
+作って消したデータ:
+
+| データ | 作った確認 | 消した方法 |
+|---|---|---|
+| お問い合わせ id 27 | SC-06 | SC-15 の「削除」 |
+| お問い合わせ id 28（SC-20 用に「質問」「受入確認」タグを付けて送信） | SC-18 のあと | SC-20 のあとに Eloquent で削除（contacts 21 → 20、contact_tag 43 → 42） |
+| タグ id 7 | SC-18 | SC-20 の「削除」 |
+| ユーザー `uat33-admin@example.com` | SC-08 | 確認後に Eloquent で削除（users 2 → 1） |
+
+確認後の件数は users 1 / categories 5 / tags 5 / contacts 20（id 1〜20）/ contact_tag 42 で、確認前と同じ。シーダーが入れたデータは消しても書き換えてもいない。
+
+想定と違ったこと:
+
+- SC-23 は、前回の「山本 充」が一覧の1ページ目になかったので、1ページ目に出ている「小林 裕太」で確かめた。
+- ブラウザの幅（945px）では、ページ送りは「« Previous」「Next »」だけの形で出て、「Showing … results」の行は画面に出ない（DOM にはある）。件数は DOM の文字で読み、Next は見えている「Next »」を押した。最初は見えていない方のリンク（`rel="next"`）を押そうとして押せず、そのとき撮った1ページ目のままのスクリーンショットは消して撮り直した。
+- ブラウザのコンソールに出たのは、登録・ログイン画面のパスワード欄に `autocomplete` 属性を勧める Chrome のメッセージ（VERBOSE）と、SC-16 の 404 の読み込みエラーだけ。
+
+### ④ API の確認項目 × 動いているアプリ（#33 のあと）
+
+- 方法は上の ④ と同じ。応答は `uat-shots/issue-33/api/` に 01〜19、判定の一覧は `00-summary.txt`。
+- 応答はすべて `Server: nginx/1.30.9`、`Content-Type: application/json`（204 は本文なし）。日本語は `\u` でエスケープされずに出た。`X-RateLimit-Limit` は 60。
+
+| ID | 期待する結果 | 実際に確かめた値 | 判定 | 証拠 |
+|---|---|---|---|---|
+| API-01 | 200。`data` は20件以内で新しい順、各件に `category` と `tags`。`meta` に `current_page`・`last_page`・`per_page`（20）・`total`。日本語がそのまま読める | 200。`data` 20件で、`created_at`・`id` の新しい順（id 15, 14, 20, …, 7, 18）。各件に `category` と `tags`。`meta` は current_page 1 / last_page 1 / per_page 20 / total 20 | 満たす | api/01 |
+| API-02 | 200。`data` が5件以内、`meta.current_page` が2、`meta.per_page` が5。`links` の URL に `per_page=5` が残る | 200。`data` 5件（id 12, 6, 16, 9, 13）、current_page 2、per_page 5（last_page 4、total 20）。`links.next` は `http://localhost/api/v1/contacts?per_page=5&page=3` で、first・last・prev にも `per_page=5` | 満たす | api/02 |
+| API-03 | その1件が入り、どの件も4つの条件に合う | 一覧の先頭（id 15）の値で `keyword=佐々木&gender=2&category_id=4&date=2026-12-09` → 200、結果は id 15 の1件で、4つの条件に合う | 満たす | api/03 |
+| API-04 | 422。性別・カテゴリ・日付・`per_page` の日本語のメッセージ | 422。gender「性別の値が不正です」、category_id「選択されたカテゴリーが存在しません」、date「日付の形式が正しくありません」、per_page「1ページあたりの件数は1〜100の整数で指定してください」 | 満たす | api/04 |
+| API-05 | 200。全項目と `category`、`tags`。`created_at` が `+09:00` 付き | id 15 → 200。キーは id, category, first_name, last_name, gender, email, tel, address, building, detail, tags, created_at, updated_at の順。category `{"id":4,"content":"ショップへのお問い合わせ"}`、tags は ご意見(4)・その他(5)。created_at `2026-12-09T22:39:00+09:00` | 満たす | api/05 |
+| API-06 | 404。`{"error":"お問い合わせが見つかりませんでした。"}` | 404、本文 `{"error":"お問い合わせが見つかりませんでした。"}` | 満たす | api/06 |
+| API-07 | 422。建物名・タグ以外の項目にメッセージ | 422。message「姓を入力してください (and 7 more errors)」。errors は姓・名・性別・メール・電話・住所・種類・内容の8項目。建物名・タグはなし | 満たす | api/07 |
+| API-08 | 422。電話番号・性別・カテゴリ・タグのメッセージ | 422。tel「電話番号はハイフンなしの10〜11桁で入力してください」、gender「性別の値が不正です」、category_id「選択されたカテゴリーが存在しません」、tag_ids.0「選択されたタグが存在しません」 | 満たす | api/08 |
+| API-09 | 201。`tags` が2件。一覧の `meta.total` が1増える | 201。id 26、tags は 質問(1)・要望(2)。meta.total 20 → 21 | 満たす | api/09〜10 |
+| API-10 | 200。姓が変わり、`tags` が1件 | 200。first_name「変更」、tags は 不具合報告(3) の1件 | 満たす | api/11 |
+| API-11 | 200。`tags` が空 | 200。tags `[]` | 満たす | api/12 |
+| API-12 | 422 / 404 | メール `test` → 422、errors は email「メールアドレスはメール形式で入力してください」だけ。`PUT /api/v1/contacts/999999` → 404、`{"error":"お問い合わせが見つかりませんでした。"}` | 満たす | api/13〜14 |
+| API-13 | 204、本文なし。同じ ID の GET が 404、`meta.total` が元に戻る | 204、本文なし。その後の `GET /api/v1/contacts/26` は 404。meta.total 21 → 20 | 満たす | api/15〜17 |
+| API-14 | 404 | 404、`{"error":"お問い合わせが見つかりませんでした。"}` | 満たす | api/18 |
+| API-15 | 404（D27） | 404、message「The route api/user could not be found.」 | 満たす | api/19 |
+
+作って消したデータは、お問い合わせ id 26（タグ 1・2 → 3 → なし。API-09 で作り、API-13 の `DELETE` で消した）。確認の前後で contacts 20 / contact_tag 42 は同じ。
+
+---
+
 ## 引き渡しの状態
 
 | 項目 | 状態 |
 |---|---|
 | ブランチ | 作業用のブランチ（`chore/28-acceptance`、`feature/31-readme-nginx-note`、`feature/33-xdebug-coverage` など）は、マージのあとでローカルからも GitHub からも消した。残っているのは `main` だけ |
-| main | `7ff5cc5`（PR #34 のマージ）。この報告書は PR #30（`a497917`）でマージし、「提出前の確認」と #33 の結果は main に直接コミットして足した |
+| main | `7ff5cc5`（PR #34 のマージ）のあとに、この報告書のテストの節（`0dcc313`）と「#33 のあとの確認」を main に直接コミットした。この報告書は PR #30（`a497917`）でマージし、そのあとの追記はすべて main に直接コミットした |
 | 作業ツリー | この更新を書く前の時点で変更なし |
-| コンテナ | nginx（ポート 80）・laravel.test（5173）・mysql・phpmyadmin が起動中。#33 で `sail down` → `sail up -d` し、全部作り直した。laravel.test は `XDEBUG_MODE=coverage` で、PCOV は止めてある。`http://localhost` は 200、`Server: nginx/1.30.9` |
-| Vite | 開発サーバー（ポート 5173）は作業の前から止まっていた。UAT のあいだだけ起動し、止めた。clone から試したときに clone 側で起動した Vite も止めた。`public/hot` はないので、画面は `public/build` のビルド済み資産を読む（ビルドは 12/5 21:57 で、`resources/` の最後の変更 12/5 17:34 より新しい） |
+| コンテナ | nginx（ポート 80）・laravel.test（5173）・mysql・phpmyadmin が起動中。#33 で `sail down` → `sail up -d` し、全部作り直した。clone からの確認のあいだは止め、そのあと `sail up -d` で戻した。laravel.test は `XDEBUG_MODE=coverage` で、PCOV は止めてある。`http://localhost` は 200、`Server: nginx/1.30.9` |
+| Vite | 開発サーバー（ポート 5173）は作業の前から止まっていた。UAT のあいだだけ起動し、止めた。clone から試したときに clone 側で起動した Vite も止めた。`public/hot` はないので、画面は `public/build` のビルド済み資産を読む（ビルドは 12/5 21:57 で、`resources/` の最後の変更 12/5 17:34 より新しい）。#33 のあとの確認でも、UAT のあいだだけ起動して止め、clone 側の Vite も止めた。 |
 | DB | シーダー直後と同じ件数: users 1（`test@example.com`）/ categories 5 / tags 5 / contacts 20 / contact_tag 42。personal_access_tokens 0 |
-| 証拠 | `uat-shots/acceptance-28/` にスクリーンショット 50 枚、CSV 2 つ、Nginx の確認（`nginx-checks.txt`）、テストの出力（`test-coverage.txt`）。`api/` に API の応答 24 ファイル（判定の一覧、01〜19、回数制限、20〜22 の CASCADE）。`extra/` に追加の確認の 5 ファイル。`uat-shots/clone-check/` に、README の手順を clone から試したときのスクリーンショット 3 枚。`uat-shots/issue-33/` に、#33 のあとのテストの出力（`test-coverage.txt`）、Xdebug の確かめ（`xdebug-checks.txt`）、Pint の出力（`pint.txt`）。`.gitignore` 済みで、リポジトリには入らない |
+| 証拠 | `uat-shots/acceptance-28/` にスクリーンショット 50 枚、CSV 2 つ、Nginx の確認（`nginx-checks.txt`）、テストの出力（`test-coverage.txt`）。`api/` に API の応答 24 ファイル（判定の一覧、01〜19、回数制限、20〜22 の CASCADE）。`extra/` に追加の確認の 5 ファイル。`uat-shots/clone-check/` に、README の手順を clone から試したときのスクリーンショット 3 枚。`uat-shots/issue-33/` に、#33 のあとのテストの出力（`test-coverage.txt`）、Xdebug の確かめ（`xdebug-checks.txt`）、Pint の出力（`pint.txt`）。あわせて `uat-shots/issue-33/` の `clone-check/` に clone からの確認（スクリーンショット 4 枚とテストの出力）、`screens/` に ① のスクリーンショット 49 枚と CSV 2 つ、`api/` に ④ の応答 19 ファイルと判定の一覧。`.gitignore` 済みで、リポジトリには入らない |
 
 ### 確かめていないこと
 
 - API の 500 は、`APP_DEBUG=true`（今の開発環境）の形だけを Nginx を通して確かめた。`false` のときの形（`{"message": "Server Error"}` だけ）は、`.env` を変える必要があるので確かめていない（D22）。前回（#7）に、アプリの中で `app.debug` を切り替えて確かめた結果はある。
 - 前回の報告にある、SC-05 で手元のブラウザで一度入力が残らなかった原因は、特定できていないまま（設計書のとおり、残るかはブラウザ次第。D4）。
 - `.env`・`.env.example` は読んでいない（D22）。#33 で足した行（`.env.example` は空行と `XDEBUG_MODE=coverage`）は、ユーザーの答えと `git diff --numstat`（2行増え、0行減り）で確かめた。
-- #33 のあと、操作確認表（SC-xx）と API の確認項目（API-xx）は流し直していない。`PHP_INI_SCAN_DIR` と `XDEBUG_MODE=coverage` は画面と API を動かす PHP にも効くが、`/` と `GET /api/v1/contacts` が 200 になることしか確かめていない。確かめるには、`acceptance` スキルで ①・④ をやり直す。
-- README の手順を、#33 のあと clone から試し直していない（`cp .env.example .env` で `XDEBUG_MODE=coverage` が入り、`sail artisan test --coverage` が Xdebug で動くか）。確かめるには、「README の手順を clone から試した」と同じ手順をやり直す。
 - README の手順のうち、イメージのビルド（`sail-8.2/app` がない PC での最初の `sail up -d`）は試していない（ユーザーの判断）。
 - 提出前の確認で Nginx が一度起動しなかった原因（「見つかったことと対応」）。直し方は README に書いた。
 - ブラウザは Google Chrome だけで確かめた（Playwright で動かす Chrome と、ユーザーの Windows の Chrome）。Firefox・Safari などは、手元にないので確かめていない。
