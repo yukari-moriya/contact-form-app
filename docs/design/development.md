@@ -9,7 +9,7 @@
 | サービス（`compose.yaml`） | 内容 | URL |
 |---|---|---|
 | `nginx` | Web サーバー（Nginx 1.30）。`public/` のファイルを返し、それ以外を `laravel.test` に転送する（D2） | `http://localhost/` |
-| `laravel.test` | PHP 8.2（Sail の 8.2 ランタイム）。`artisan serve` で Laravel を動かす。ホストには Vite のポートだけを出す | Vite `http://localhost:5173` |
+| `laravel.test` | PHP 8.2（Sail の 8.2 ランタイム）。`artisan serve` で Laravel を動かす。ホストには Vite のポートだけを出す。カバレッジは Xdebug で測る（PCOV は止める。D22） | Vite `http://localhost:5173` |
 | `mysql` | MySQL 8.0（`mysql/mysql-server:8.0`） | ホストから `localhost:3306` |
 | `phpmyadmin` | phpMyAdmin | `http://localhost:8080` |
 
@@ -153,21 +153,24 @@ sail artisan migrate:fresh --seed
    - `mysql`: `image` を `mysql/mysql-server:8.0` にする
    - 注意: MySQL 8.4 で作られたデータは 8.0 では読めない。切り替えるときは `sail down -v` でボリュームを消してから `sail up -d` し、`sail artisan migrate --seed` で作り直す
 2. `compose.yaml` に `nginx` サービスを足し、`docker/nginx/default.conf` を作る（D2。下の「Nginx」）。
-3. Fortify を入れる: `sail composer require laravel/fortify` → `sail artisan fortify:install`
-4. 使わないファイルを削除する（一覧は [README.md](README.md) の「モジュール構成」）。
-5. `sail artisan lang:publish` で英語の言語ファイルを出し、日本語版を作る（[validation.md](validation.md) の「日本語化」）。
-6. 下の「設定値」のとおり、`config/app.php`、`vite.config.js`、`.env.example` を変更する。`.env` は初期構築手順 3 の DB 設定のまま変えない（D22）。
+3. `compose.yaml` の `laravel.test` を、カバレッジを Xdebug で測れるように変え、`docker/php/pcov.ini` を作る（D22。下の「カバレッジ（Xdebug）」）。
+4. Fortify を入れる: `sail composer require laravel/fortify` → `sail artisan fortify:install`
+5. 使わないファイルを削除する（一覧は [README.md](README.md) の「モジュール構成」）。
+6. `sail artisan lang:publish` で英語の言語ファイルを出し、日本語版を作る（[validation.md](validation.md) の「日本語化」）。
+7. 下の「設定値」のとおり、`config/app.php`、`vite.config.js`、`.env.example` を変更する。`.env` は、初期構築手順 3 の DB 設定に `XDEBUG_MODE=coverage` を足すだけにする（D22）。
 
 ### 設定値
 
-- DB 接続情報など環境によって変わる値と秘密情報は `.env` に書く。キーを足したら `.env.example` にもキー名だけ足す。
+- DB 接続情報など環境によって変わる値と秘密情報は `.env` に書く。キーを足したら `.env.example` にもキー名だけ足す。`.env.example` に値も書くのは、下の表で値を決めているキーだけ。
 - `env()` を呼ぶのは `config/*.php` の中だけ。アプリのコードからは `config()` で読む（`config:cache` 後に `env()` が `null` を返すため）。
 - 環境によって変わらないアプリ固有の値は `config/app.php` に直接書く（D11）。
 
 | ファイル | キー | 値 |
 |---|---|---|
 | `.env` | `DB_*` | 初期構築手順 3 のとおり |
+| `.env` | `XDEBUG_MODE` | `coverage`（D22。足したら `sail down` → `sail up -d`） |
 | `.env.example` | `DB_*` | 初期構築手順 3 と同じ値（clone した人が `cp .env.example .env` だけで動かせるようにするため） |
+| `.env.example` | `XDEBUG_MODE` | `coverage`（`cp .env.example .env` だけでカバレッジを測れるようにするため） |
 | `config/app.php` | `timezone` | `Asia/Tokyo`（管理画面の日付検索の基準） |
 | `config/app.php` | `locale` | `ja` |
 | `config/app.php` | `faker_locale` | `ja_JP` |
@@ -242,6 +245,39 @@ server {
 | 操作確認表（SC-xx）と API の確認項目（API-xx） | すべて今までどおり（どちらも `http://localhost` に送るので Nginx を通る） |
 
 Docker Desktop で `sail up -d` のとき、Nginx が `error mounting "…" to rootfs at "/etc/nginx/conf.d/default.conf": … no such file or directory` で起動しないことがある。`default.conf` を1ファイルだけマウントしているため、Docker Desktop がそのために用意するマウント元が消えると起きる（2026-12-10 に一度起きた。何で消えたかは分かっていない）。`sail up -d --force-recreate nginx` でコンテナを作り直すと直る。README の環境構築手順にも書く。
+
+### カバレッジ（Xdebug）
+
+カバレッジは教材どおり Xdebug で測る（D22）。教材の手順（`.env` に `XDEBUG_MODE=coverage` を足す → `sail down` → `sail up -d`）が、書いてあるとおりに効くようにする。
+
+`compose.yaml` の `laravel.test` の `environment`:
+
+```diff
+-            XDEBUG_MODE: '${SAIL_XDEBUG_MODE:-off}'
++            XDEBUG_MODE: '${XDEBUG_MODE:-off}'
+             XDEBUG_CONFIG: '${SAIL_XDEBUG_CONFIG:-client_host=host.docker.internal}'
+             IGNITION_LOCAL_SITES_PATH: '${PWD}'
++            PHP_INI_SCAN_DIR: '/etc/php/8.2/cli/conf.d:/var/www/html/docker/php'
+```
+
+`docker/php/pcov.ini`:
+
+```ini
+pcov.enabled = 0
+```
+
+- Sail の `compose.yaml` は `SAIL_XDEBUG_MODE` しか読まないので、そのままでは `.env` の `XDEBUG_MODE` がコンテナに届かない。Laravel も `.env` を読むが、コンテナにすでにある `XDEBUG_MODE=off` は上書きしない。
+- Sail のイメージには PCOV も入っていて、最初から有効になっている。PCOV が有効だと、PHPUnit は Xdebug より PCOV を先に使う。`pcov.enabled` は ini ファイルでしか変えられない（`phpunit.xml` では変えられない）ので、`docker/php/pcov.ini` で止める。
+- `PHP_INI_SCAN_DIR` は、PHP が ini ファイルを読むフォルダー。Sail の `/etc/php/8.2/cli/conf.d` に `docker/php` を足す。`docker/php` はプロジェクトのフォルダーのマウント（`/var/www/html`）で見えるので、マウントは増やさない（1ファイルだけのマウントは、Nginx で Docker Desktop のエラーが起きたため）。
+- PCOV を止めたので、`.env` に `XDEBUG_MODE=coverage` がないと、`sail artisan test --coverage` は「Code coverage driver not available」で止まる。
+
+確かめ方（`.env` に足して `sail down` → `sail up -d` したあと）:
+
+| 確認 | 期待 |
+|---|---|
+| `sail php -r 'echo getenv("XDEBUG_MODE"), " ", ini_get("pcov.enabled"), PHP_EOL;'` | `coverage 0` |
+| `sail php vendor/bin/phpunit --coverage-text --filter CategoryTest` | 先頭に `Runtime: PHP 8.2.x with Xdebug 3.x` |
+| `sail artisan test --coverage` | すべて通り、カバレッジ（Total）が出る |
 
 ---
 
@@ -327,6 +363,7 @@ Laravel の標準命名規則に従う（書式は PSR-12、クラス・メソ�
 | 概要 | 目的と、実装した機能の概要。管理画面の検索で姓と名を続けて探すときは、空白で区切ること（例: 山田 太郎。D8） |
 | ER 図 | [database.md](database.md) の Mermaid をそのまま載せる。1対多・多対多の関係が正しく描けていること |
 | 環境構築手順 | リポジトリを clone した人が誰でも構築できるように書く（clone → Docker で `composer install` → `cp .env.example .env` → `sail up -d` → `key:generate` → `migrate --seed` → `npm install` → `npm run dev`）。ログイン用アカウント（`test@example.com` / `password`）も書く |
+| テスト | `sail artisan test`。カバレッジは `sail artisan test --coverage`（Xdebug で測る。`.env` に `XDEBUG_MODE=coverage` が要る。`cp .env.example .env` で入る。D22） |
 | 使用技術 | PHP 8.2、Laravel 10、MySQL 8.0、Laravel Fortify、Docker / Laravel Sail、phpMyAdmin、Vite、Tailwind CSS、Alpine.js、Nginx |
 | 開発環境 URL | お問い合わせフォーム `http://localhost/`、管理画面 `http://localhost/admin`、管理者登録 `http://localhost/register`、公開 API `http://localhost/api/v1/contacts`、phpMyAdmin `http://localhost:8080` |
 | API エンドポイント一覧 | メソッド・パス・概要。[api.md](api.md) の「ルーティング」の5本 |
@@ -335,7 +372,7 @@ Laravel の標準命名規則に従う（書式は PSR-12、クラス・メソ�
 ### 提出前の確認
 
 - `sail bin pint --test` が「No fixable issues were found」になる。
-- `sail artisan test` がすべて通る。
+- `sail artisan test --coverage` がすべて通り、カバレッジが出る（Xdebug で測る。D22）。
 - `curl -sI http://localhost/` の `Server` が `nginx` になっている（D2）。
 - テーブル定義が [database.md](database.md) の「テーブル定義」と一致している。確かめるには、`sail artisan tinker` で `Schema::getColumns('<テーブル名>')`、`Schema::getIndexes('<テーブル名>')`、`Schema::getForeignKeys('<テーブル名>')` を見る（この環境では `sail artisan db:table` が何も出力しなかった）。
 - ER 図を README と、スプレッドシートのテーブル仕様書の ER 図欄に貼った。

@@ -89,6 +89,7 @@
 | | `lang/en/*` | `lang:publish` で出たものを英語のフォールバックとして残す | 新規 |
 | ビルド・環境 | `vite.config.js`、`compose.yaml`、`.env.example` | [development.md](development.md) | 変更 |
 | | `docker/nginx/default.conf` | [development.md](development.md) の「Nginx」 | 新規 |
+| | `docker/php/pcov.ini` | [development.md](development.md) の「カバレッジ（Xdebug）」 | 新規 |
 | テスト | [testing.md](testing.md) の「テスト一覧」の各ファイル | | 新規 |
 | 削除 | Fortify が生成する使わない Action（`ResetUserPassword`、`UpdateUserPassword`、`UpdateUserProfileInformation`、`PasswordValidationRules`）と `FortifyServiceProvider` 内のその登録（2段階認証用の `two-factor` 回数制限と `redirectUserForTwoFactorAuthenticationUsing`、ログイン用の `RateLimiter::for('login', ...)` も含む）、2段階認証用マイグレーション（`add_two_factor_columns_to_users_table`）、`tests/Unit/ExampleTest.php`、`tests/Feature/ExampleTest.php`、提供リポジトリのクローン（`Preparedblade-ConfirmationTest-ContactForm/`）、Laravel の初期状態にある使わないファイル（`app/Providers/BroadcastServiceProvider.php`、`app/Http/Middleware/TrustHosts.php`、`routes/channels.php`。D33） | | 削除 |
 
@@ -101,7 +102,7 @@
 
 ## 決定事項
 
-仕様に書かれていないこと、仕様どうしが矛盾していたこと、仕様から変えたことについての決定。D1〜D22 は 2026-12-05、D23〜D32 は 2026-12-07、D33・D34 は 2026-12-08 に決定。D8 は 2026-12-08、D2 は 2026-12-10 に見直した。
+仕様に書かれていないこと、仕様どうしが矛盾していたこと、仕様から変えたことについての決定。D1〜D22 は 2026-12-05、D23〜D32 は 2026-12-07、D33・D34 は 2026-12-08 に決定。D8 は 2026-12-08、D2・D22 は 2026-12-10 に見直した。
 
 | No | 決定 | 理由 |
 |---|---|---|
@@ -126,7 +127,7 @@
 | D19 | 電話番号は連結後の `tel` を仕様どおり検証し、3つの枠ごとの桁数はチェックしない | 3つの枠は見た目だけで、仕様のルール（ハイフンなし10〜11桁）で十分なため |
 | D20 | `ContactFactory` は作成日時を過去30日のランダムな日時にする | 全件が同じ日時だと、日付検索と新しい順の並びを確かめられないため |
 | D21 | `main` へのマージは GitHub の PR で行い、本文の一番下に `Closes #<Issue番号>` を書く | マージで Issue が自動で閉じ、Issue と変更の対応が GitHub に残るため |
-| D22 | `.env` は初期構築の DB 設定から変えない。カバレッジは Xdebug ではなく PCOV で測る | Sail のイメージに PCOV が入っていて最初から有効なため。`.env` は秘密情報を含むので、Claude Code からは読み書きしないため |
+| D22 | `.env` は、初期構築の DB 設定に `XDEBUG_MODE=coverage` を足すだけにする。カバレッジは教材どおり Xdebug で測る。教材の `.env` の1行がそのまま効くように、`compose.yaml` で `XDEBUG_MODE` を `.env` の `XDEBUG_MODE` から読み、Sail のイメージに入っている PCOV は止める | 教材（テスト環境のセットアップ）が、`.env` に `XDEBUG_MODE=coverage` を足して Xdebug で測る方法のため。Sail の `compose.yaml` は `SAIL_XDEBUG_MODE` しか読まない。また PCOV が有効だと、PHPUnit は Xdebug より PCOV を先に使う。そのため、変えないと Xdebug で測れない。`.env` は秘密情報を含むので、Claude Code からは読み書きしないため |
 | D23 | 日付の検索条件（一覧・エクスポート・API の一覧）は `YYYY-MM-DD` だけを受け付ける（`date_format:Y-m-d`）。仕様の `date` から変える | `date` だと `2026-11-19 12:00` などの形式も通り、該当するお問い合わせがあるのに0件になるため。画面の日付欄は `YYYY-MM-DD` を送る。API も、仕様の説明が「YYYY-MM-DD」なので合わせた |
 | D24 | `ExportContactRequest` は `IndexContactRequest` を継承し、ルール・メッセージ・不正なときの戻り先（`/admin`）を共有する | 「エクスポート」ボタンは一覧の検索条件をそのまま送るので、片方だけ直してずれるのを防ぐため。不正なときの動きは D14 に合わせた |
 | D25 | CSV の表記: 氏名は「姓 名」（半角スペース）、作成日時は `Y-m-d H:i:s`、建物がなければ空欄、ファイル名は `contacts_YYYYMMDD_His.csv`、改行は CRLF | 仕様に指定がないため。氏名は一覧・詳細の表示に、改行は CSV の標準（RFC 4180）に合わせた |

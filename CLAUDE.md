@@ -27,7 +27,7 @@ COACHTECH お問い合わせフォーム（FashionablyLate）。Laravel 10 / PHP
 ホストには PHP がない。PHP・Composer・npm はすべて Sail 経由で実行する。
 
 - 起動: `./vendor/bin/sail up -d`
-- テスト: `./vendor/bin/sail artisan test`（カバレッジ付き: `--coverage`）
+- テスト: `./vendor/bin/sail artisan test`（カバレッジ付き: `--coverage`。Xdebug で測るので `.env` に `XDEBUG_MODE=coverage` が要る。D22）
 - 整形: `./vendor/bin/sail bin pint`（確認だけ: `--test`）
 - DB の作り直し: `./vendor/bin/sail artisan migrate:fresh --seed`
 - Vite: `./vendor/bin/sail npm run dev`（ビルドだけ: `./vendor/bin/sail npm run build`）
@@ -38,7 +38,7 @@ COACHTECH お問い合わせフォーム（FashionablyLate）。Laravel 10 / PHP
 ## 守ること
 
 - `resources/`（Blade・JS・CSS）は提供物なので変更しない。
-- `.env` は読み書きしない（秘密情報を含むため。D22）。変更が必要なときはユーザーに頼む。キーを足したら `.env.example` にキー名だけ足す。
+- `.env` は読み書きしない（秘密情報を含むため。D22）。変更が必要なときはユーザーに頼む。キーを足したら `.env.example` にキー名だけ足す（値も書くのは、`development.md` の「設定値」の表で値を決めているキーだけ）。
 - バリデーションは必ず FormRequest に書く。メッセージは `messages()` に日本語で書く。
 - DB 操作は Eloquent だけ（`DB::table()` や生 SQL は使わない）。一覧と詳細は `with()` / `load()` で先読みする。
 - コントローラーは受け取って返すだけにする。ロジックはモデルに置く（サービスクラスは作らない）。
