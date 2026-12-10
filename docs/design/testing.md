@@ -5,10 +5,11 @@
 ## 方針
 
 - 全テストが通ること。`sail artisan test --coverage` のカバレッジ 70% 超を目指す。
-- テスト用 DB は MySQL の `testing` データベース（Sail が自動で作る。`phpunit.xml` 設定済み）。DB を使うテストは `RefreshDatabase` を使う。
+- テスト用 DB は SQLite のメモリ上の DB（`phpunit.xml` に `DB_CONNECTION=sqlite` と `DB_DATABASE=:memory:` を書く。D35）。DB を使うテストは `RefreshDatabase` を使う。
 - 単体テストのうち、バリデーションとモデルのテストは `exists` / `unique` やリレーションで DB を使うので、`Tests\TestCase` を継承する。
 - `sail artisan make:test --unit` で作ると基底クラスが `PHPUnit\Framework\TestCase` になる。DB を使うテストは、作ったあとに `Tests\TestCase` に書き換える。
-- テストのメソッド名は、英語の `test_` + snake_case にする（例: `test_category_has_many_contacts`）。
+- テストのメソッドには PHPDoc で `@test` を付け、名前は何を確かめるかを日本語で書く（例: `/** @test */` を付けた `public function カテゴリから複数のお問い合わせを取得できる(): void`）。
+- データプロバイダーも PHPDoc に `@dataProvider` で書く（`#[DataProvider]` 属性は使わない）。属性が1つでもあると PHPUnit は PHPDoc を読まないので、`@test` が効かず、そのテストは流れない（エラーにもならない）。
 - モデルのリレーションは、`load()` / `with()` で読んでから `$model->relation` を使って確かめる。`preventLazyLoading` が有効なので、先読みしないと例外になる。
 - 機能テストでは `withoutVite()` を使い、ビルド済みのファイルがなくても動くようにする。
 - カバレッジは Xdebug で測る（D22）。`.env` に `XDEBUG_MODE=coverage` を足して `sail down` → `sail up -d` してから、`sail artisan test --coverage` を実行する。PCOV は止めてあるので、`.env` にこの行がないと「Code coverage driver not available」で止まる（[development.md](development.md) の「カバレッジ（Xdebug）」）。
@@ -73,7 +74,7 @@
 | `page`（API の一覧） | 1、未指定 | 0、数字以外 |
 | 日付検索 | 指定日の 00:00 と 23:59 に作られたもの | 前日の 23:59、翌日の 00:00 に作られたもの（作成日時はテストで固定する） |
 | 日付の形式（検索・エクスポート・API の一覧） | `2026-11-19`、未指定 | `2026/11/19`、`20261119`、`19 November 2026`、`2026-11-19 12:00`、存在しない日付（`2026-11-31`） |
-| キーワード検索 | 姓の一部、名の一部、メールの一部、`_` を含むメールの一部、空白（半角・全角）で区切った「姓 名」 | どれにも当たらない語では0件。区切った語のどれかが当たらなければ0件。空白なしの「姓名」は0件。`%`、`_` は任意の文字として扱わない |
+| キーワード検索 | 姓の一部、名の一部、メールの一部、`_` を含むメールの一部、空白（半角・全角）で区切った「姓 名」 | どれにも当たらない語では0件。区切った語のどれかが当たらなければ0件。空白なしの「姓名」は0件 |
 | `string` ルールの項目 | 文字列 | 数値・配列（※の日本語メッセージ。項目名が英語にならない） |
 | `password`（ログイン） | 文字列 | 配列（検証エラーで `/login` に戻る。500 にならない） |
 

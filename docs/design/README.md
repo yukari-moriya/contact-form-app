@@ -91,6 +91,7 @@
 | | `docker/nginx/default.conf` | [development.md](development.md) の「Nginx」 | 新規 |
 | | `docker/php/pcov.ini` | [development.md](development.md) の「カバレッジ（Xdebug）」 | 新規 |
 | テスト | [testing.md](testing.md) の「テスト一覧」の各ファイル | | 新規 |
+| | `phpunit.xml` | [testing.md](testing.md) の「方針」（D35） | 変更 |
 | 削除 | Fortify が生成する使わない Action（`ResetUserPassword`、`UpdateUserPassword`、`UpdateUserProfileInformation`、`PasswordValidationRules`）と `FortifyServiceProvider` 内のその登録（2段階認証用の `two-factor` 回数制限と `redirectUserForTwoFactorAuthenticationUsing`、ログイン用の `RateLimiter::for('login', ...)` も含む）、2段階認証用マイグレーション（`add_two_factor_columns_to_users_table`）、`tests/Unit/ExampleTest.php`、`tests/Feature/ExampleTest.php`、提供リポジトリのクローン（`Preparedblade-ConfirmationTest-ContactForm/`）、Laravel の初期状態にある使わないファイル（`app/Providers/BroadcastServiceProvider.php`、`app/Http/Middleware/TrustHosts.php`、`routes/channels.php`。D33） | | 削除 |
 
 ### 依存の向き
@@ -102,7 +103,7 @@
 
 ## 決定事項
 
-仕様に書かれていないこと、仕様どうしが矛盾していたこと、仕様から変えたことについての決定。D1〜D22 は 2026-12-05、D23〜D32 は 2026-12-07、D33・D34 は 2026-12-08 に決定。D8 は 2026-12-08、D2・D22 は 2026-12-10 に見直した。
+仕様に書かれていないこと、仕様どうしが矛盾していたこと、仕様から変えたことについての決定。D1〜D22 は 2026-12-05、D23〜D32 は 2026-12-07、D33・D34 は 2026-12-08、D35 は 2026-12-10 に決定。D8 は 2026-12-08 と 2026-12-10、D2・D22 は 2026-12-10 に見直した。
 
 | No | 決定 | 理由 |
 |---|---|---|
@@ -113,7 +114,7 @@
 | D5 | ログインの検証は Fortify の `LoginRequest` を継承したクラスに差し替える | Fortify 標準にはメール形式のチェックがなく、バリデーションルールを満たせないため |
 | D6 | 応用要件（CSV エクスポート・公開 API）は、基本要件のあとに足す。エクスポートは #20、公開 API は #23 で足した | 機能要件に「基本要件実装後に着手」とあるため。最初は両方を対象外にしていた |
 | D7 | `first_name` = 姓、`last_name` = 名 | 提供 Blade（入力欄の例が「山田」「太郎」の順）に合わせるため |
-| D8 | キーワード検索は姓・名・メールの部分一致。空白（半角・全角）で区切ると、どの語もどれかの項目に部分一致するものを探す（「山田 太郎」で探せる）。空白なしで続けた姓名（「山田太郎」）は探さない | 一覧・詳細は「姓 名」と空白入りで表示するので、表示どおりの名前で探せるようにするため。空白なしの姓名は、生 SQL（`CONCAT`）を使わないと探せないため。メールは「完全一致・部分一致どちらでも可」なので部分一致にした |
+| D8 | キーワード検索は姓・名・メールの部分一致。空白（半角・全角）で区切ると、どの語もどれかの項目に部分一致するものを探す（「山田 太郎」で探せる）。空白なしで続けた姓名（「山田太郎」）は探さない。`%`・`_`・`\` はエスケープしない（`%`・`_` は LIKE のワイルドカードとして働く） | 一覧・詳細は「姓 名」と空白入りで表示するので、表示どおりの名前で探せるようにするため。空白なしの姓名は、生 SQL（`CONCAT`）を使わないと探せないため。メールは「完全一致・部分一致どちらでも可」なので部分一致にした。記号をエスケープしないのは、テスト用の SQLite（D35）が `ESCAPE` 句なしでは `\` をエスケープとして扱わず、`ESCAPE` 句を書くには生 SQL が要るため |
 | D9 | 中間テーブル名は `contact_tag`（単数形） | テーブル仕様書の指定と Laravel の慣習に合わせるため（命名規則の例外） |
 | D10 | Fortify の2段階認証用マイグレーションと、使わない Action を削除する | テーブル仕様書と一致させ、使わないファイルを残さないため |
 | D11 | タイムゾーン・言語・Faker の言語は `config/app.php` に直接書く | 環境によって変わらない値のため |
@@ -140,3 +141,4 @@
 | D32 | API の `StoreContactRequest` は Web の `StoreContactRequest` を継承し、`UpdateContactRequest` はそれを継承する（どちらも中身は書かない）。API の `IndexContactRequest` は継承せずに作る | 作成・更新は仕様のルールとメッセージが Web と同じで、片方だけ直してずれるのを防ぐため（D24 と同じ考え）。一覧は、性別の範囲と `page`・`per_page` が Web と違うため |
 | D33 | Laravel の初期状態にある、コメントアウトしたコード（`app/Http/Kernel.php` の2行、`app/Console/Kernel.php` と `config/app.php` の1行ずつ）と、使わないファイル（`BroadcastServiceProvider`、`TrustHosts`、`routes/channels.php`）を消す | 「不要なコメントアウトを残さない」「使わないファイルを残さない」に合わせるため。D10 と同じ考え |
 | D34 | ログインの `password` に、仕様の「必須」に加えて `string` を付ける | Fortify 標準の検証と同じにするため。付けないと、配列を送ったときに `password_verify()` が型エラーになり 500 を返す |
+| D35 | テストは SQLite のメモリ上の DB で流す（`phpunit.xml` に `DB_CONNECTION=sqlite` と `DB_DATABASE=:memory:`）。MySQL の `testing` データベースは使わない（`compose.yaml` にある、それを作るスクリプトのマウントは Sail の標準なので残す） | DB サーバーに接続せず、テストのたびにメモリ上に作り直すので、開発用の DB にも MySQL の状態にも左右されないため。MySQL と SQLite で動きが違う書き方はテストで確かめられないので、使わない（D8） |
