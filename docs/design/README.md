@@ -106,7 +106,7 @@
 | No | 決定 | 理由 |
 |---|---|---|
 | D1 | 開発環境は PHP 8.2 / MySQL 8.0（`mysql/mysql-server:8.0`）に合わせ、phpMyAdmin を足す | 技術スタックの指定どおりにするため。手順どおりに作ると Sail の版の都合で 8.5 / 8.4 になっていた |
-| D2 | Web サーバーは Nginx にする。Sail の構成と手順（`sail up -d` など）は変えずに、`compose.yaml` に `nginx` サービスを足してポート 80 で受け、`public/` にないものは `laravel.test` の `artisan serve` に転送する（リバースプロキシ） | 技術スタックの指定が Nginx で、環境構築手順（Sail 標準）の遵守も求められているため。PHP-FPM に替える案は、Sail のイメージを作り直す必要があり、採点する人の PC に別の課題の `sail-8.2/app` が残っているとそれが使われて動かないので採らなかった |
+| D2 | Web サーバーは Nginx にする。Sail の構成と手順（`sail up -d` など）は変えずに、`compose.yaml` に `nginx` サービスを足してポート 80 で受け、`public/` にないものは `laravel.test` の `artisan serve` に転送する（リバースプロキシ） | 技術スタックの指定が Nginx で、環境構築手順（Sail 標準）の遵守も求められているため |
 | D3 | 管理者登録の検証は `RegisterRequest` に書き、`CreateNewUser` から使う | 「Fortify の CreateNewUser を使う」と「バリデーションは必ず FormRequest」の両方を満たすため |
 | D4 | 「修正」ボタンは提供 Blade の `history.back()` のまま | Blade は完成品として提供されていて、提供元の最新コミット（採点フィードバック対応）もこの形のため |
 | D5 | ログインの検証は Fortify の `LoginRequest` を継承したクラスに差し替える | Fortify 標準にはメール形式のチェックがなく、バリデーションルールを満たせないため |
