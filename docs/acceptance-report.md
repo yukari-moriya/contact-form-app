@@ -15,6 +15,7 @@
 | ④ API の確認項目 × 動いているアプリ | API-01〜API-15 の 15 件すべて「満たす」。あわせて、Nginx を通した回数制限（61 回目に 429）も確かめた |
 | 追加の確認 | IPv6 での接続、Nginx を通した API の 500、D26 を画面から、CSV を Excel で開いたときの見え方、ユーザーの Chrome（Windows）からの表示は、すべて「満たす」 |
 | ズレへの対応 | 新しいズレはない。前回から持ち越した保留もない |
+| 提出前の確認 | `development.md` の「提出前の確認」（Pint・テスト・`Server: nginx`・テーブル定義・ER 図）はすべて満たす。README の手順を clone から試し、最後まで動いた。そのあとで Nginx が一度起動しなかったので、直し方を設計書と README に書いた（#31） |
 | テスト | 243 passed（567 assertions）、カバレッジ 99.7% |
 | 整形（Pint） | passed |
 
@@ -227,21 +228,72 @@
 
 ---
 
+## 提出前の確認
+
+PR #30 のマージのあとで、`development.md` の「提出前の確認」を行った。
+
+| 確認項目 | 実際に確かめた値 | 判定 |
+|---|---|---|
+| `sail bin pint --test` が通る | PASS（111 files）、終了コード 0 | 満たす |
+| `sail artisan test` がすべて通る | 243 passed（567 assertions） | 満たす |
+| `curl -sI http://localhost/` の `Server` が `nginx`（D2） | `Server: nginx/1.30.9` | 満たす |
+| テーブル定義が `database.md` と一致 | `Schema::getColumns`・`getIndexes`・`getForeignKeys` で5つのテーブルを見た。型・NOT NULL・UNIQUE（`users.email`、`tags.name`、`contact_tag` の `contact_id` と `tag_id` の組）・外部キー（3つとも ON DELETE CASCADE）が一致。マイグレーションは categories → contacts → tags → contact_tag の順 | 満たす |
+| ER 図を README とスプレッドシートに貼った | README の Mermaid は `database.md` と同じ。スプレッドシートには、ユーザーが貼付済み | 満たす |
+| LMS から提出 | この報告のあとで、ユーザーが行う | ― |
+
+- Pint は、設計書にある「No fixable issues were found」ではなく「PASS」と出す（Pint v1.30.4）。意味は同じなので、設計書はそのままにした（ユーザーの判断）。なお Claude Code から実行すると、Sail が `AI_AGENT` などの環境変数をコンテナに渡すので、JSON（`{"result":"passed"}`）で出る。
+- README には、`development.md` の「README に書くこと」の項目がすべてある（作成者も記入済み）。リポジトリは公開（PUBLIC）で、既定のブランチは main。
+
+### README の手順を clone から試した
+
+README の環境構築手順を、clone から順に実行した。今の環境を止め、別の名前のフォルダー（`fl-clone-check`）で行った（プロジェクト名が今の環境と重ならないようにするため）。イメージのビルドは試していない（手元の `sail-8.2/app` を使った。ユーザーの判断）。
+
+| 手順 | 結果 |
+|---|---|
+| 1. clone | `d42a6ce` |
+| 2. Docker で `composer install` | 終了コード 0（16 秒） |
+| 3. `cp .env.example .env` | 実行した（中身は読んでいない。D22） |
+| 4. `sail up -d` | nginx・laravel.test・mysql・phpmyadmin が起動。MySQL は約 30 秒で healthy |
+| 5. `key:generate` | 成功 |
+| 6. `migrate --seed` | マイグレーション 8 つとシーダー 4 つが成功。users 1 / categories 5 / tags 5 / contacts 20 |
+| 7. `npm install` → `npm run dev` | 終了コード 0。Vite 5.4.21 が起動し、CSS（Tailwind）と JS が読み込まれた。npm が esbuild の postinstall スクリプトを止めたという警告が出たが、影響はなかった |
+| 画面 | `http://localhost/`（`Server: nginx/1.30.9`）で、入力 → 確認（電話は `09011112222`）→ 送信 → サンクスページ。`test@example.com` でログインすると `/admin` の先頭に送った1件が出て、logout で `/login` に戻る |
+| API | `GET /api/v1/contacts` は 200、total 20、`links` は `http://localhost/...` |
+| テスト（README の「テスト」） | 243 passed。新しいボリュームでも、テスト用の DB は自動で作られた |
+
+確認のあとで、clone 側のコンテナ・ネットワーク・ボリュームとフォルダーを消した。証拠は `uat-shots/clone-check/` のスクリーンショット 3 枚。
+
+### 見つかったことと対応
+
+- clone を片付けたあとで、今の環境を `sail up -d` で起動すると、Nginx だけが `error mounting "/run/desktop/mnt/host/wsl/docker-desktop-bind-mounts/Ubuntu/…" to rootfs at "/etc/nginx/conf.d/default.conf": … no such file or directory` で起動しなかった。Docker Desktop が `default.conf`（1ファイルだけのバインドマウント）のために用意したマウント元が、消えていた。
+- `sail up -d --force-recreate nginx` でコンテナを作り直すと直った。
+- 再現を4通り試したが、どれでも起きなかった（Nginx だけを止めて起動する、全部を止めて起動する、Nginx を止めているあいだに別のコンテナを消す、同じ中身の `default.conf` をマウントしたコンテナを消す）。原因は分かっていない。
+- 違う環境で起きても困らないように、直し方を設計書（`development.md` の「Nginx」。`f5ce068`）と、README の環境構築手順の 4（#31、PR #32）に書いた。
+
+### 受け入れのあとの設計書の変更
+
+- D2 の理由から、PHP-FPM 案を採らなかった説明を消した（`d42a6ce`）。「`sail-8.2/app` が残っていると動かない」は、イメージ名を変えれば避けられる話で、正確でなかったため。
+- `development.md` の「Nginx」に、Nginx が起動しないときの直し方を足した（`f5ce068`）。
+
+---
+
 ## 引き渡しの状態
 
 | 項目 | 状態 |
 |---|---|
-| ブランチ | `chore/28-acceptance`。`93422b0`（`main` と同じ位置）から切った。この報告書のコミットだけを足す。push はまだ |
-| main | `93422b0`（PR #29 のマージ）まで pull 済み。そのあと D2 の変更（`aa19df8`）を直接コミットした。push はまだで、`origin/main` より1つ先 |
-| 作業ツリー | この報告書を書く前の時点で変更なし |
-| コンテナ | nginx（ポート 80）・laravel.test（5173）・mysql・phpmyadmin が起動中。`http://localhost` は 200、`Server: nginx/1.30.9` |
-| Vite | 開発サーバー（ポート 5173）は作業の前から止まっていた。UAT のあいだだけ起動し、止めた。`public/hot` はないので、画面は `public/build` のビルド済み資産を読む（ビルドは 12/5 21:57 で、`resources/` の最後の変更 12/5 17:34 より新しい） |
+| ブランチ | 作業用のブランチ（`chore/28-acceptance`、`feature/31-readme-nginx-note` など）は、マージのあとでローカルからも GitHub からも消した。残っているのは `main` だけ |
+| main | `e64cb12`（PR #32 のマージ）。この報告書は PR #30（`a497917`）でマージし、「提出前の確認」は main に直接コミットして足した |
+| 作業ツリー | 「提出前の確認」を書く前の時点で変更なし |
+| コンテナ | nginx（ポート 80）・laravel.test（5173）・mysql・phpmyadmin が起動中。`http://localhost` は 200、`Server: nginx/1.30.9`。nginx は、上の「見つかったことと対応」で作り直したコンテナ |
+| Vite | 開発サーバー（ポート 5173）は作業の前から止まっていた。UAT のあいだだけ起動し、止めた。clone から試したときに clone 側で起動した Vite も止めた。`public/hot` はないので、画面は `public/build` のビルド済み資産を読む（ビルドは 12/5 21:57 で、`resources/` の最後の変更 12/5 17:34 より新しい） |
 | DB | シーダー直後と同じ件数: users 1（`test@example.com`）/ categories 5 / tags 5 / contacts 20 / contact_tag 42。personal_access_tokens 0 |
-| 証拠 | `uat-shots/acceptance-28/` にスクリーンショット 50 枚、CSV 2 つ、Nginx の確認（`nginx-checks.txt`）、テストの出力（`test-coverage.txt`）。`api/` に API の応答 24 ファイル（判定の一覧、01〜19、回数制限、20〜22 の CASCADE）。`extra/` に追加の確認の 5 ファイル。`.gitignore` 済みで、リポジトリには入らない |
+| 証拠 | `uat-shots/acceptance-28/` にスクリーンショット 50 枚、CSV 2 つ、Nginx の確認（`nginx-checks.txt`）、テストの出力（`test-coverage.txt`）。`api/` に API の応答 24 ファイル（判定の一覧、01〜19、回数制限、20〜22 の CASCADE）。`extra/` に追加の確認の 5 ファイル。`uat-shots/clone-check/` に、README の手順を clone から試したときのスクリーンショット 3 枚。`.gitignore` 済みで、リポジトリには入らない |
 
 ### 確かめていないこと
 
 - API の 500 は、`APP_DEBUG=true`（今の開発環境）の形だけを Nginx を通して確かめた。`false` のときの形（`{"message": "Server Error"}` だけ）は、`.env` を変える必要があるので確かめていない（D22）。前回（#7）に、アプリの中で `app.debug` を切り替えて確かめた結果はある。
 - 前回の報告にある、SC-05 で手元のブラウザで一度入力が残らなかった原因は、特定できていないまま（設計書のとおり、残るかはブラウザ次第。D4）。
 - `.env`・`.env.example` は読んでいない（D22）。
+- README の手順のうち、イメージのビルド（`sail-8.2/app` がない PC での最初の `sail up -d`）は試していない（ユーザーの判断）。
+- 提出前の確認で Nginx が一度起動しなかった原因（「見つかったことと対応」）。直し方は README に書いた。
 - ブラウザは Google Chrome だけで確かめた（Playwright で動かす Chrome と、ユーザーの Windows の Chrome）。Firefox・Safari などは、手元にないので確かめていない。
