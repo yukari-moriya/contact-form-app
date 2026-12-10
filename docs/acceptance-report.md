@@ -17,7 +17,8 @@
 | ズレへの対応 | 新しいズレはない。前回から持ち越した保留もない |
 | 提出前の確認 | `development.md` の「提出前の確認」（Pint・テスト・`Server: nginx`・テーブル定義・ER 図）はすべて満たす。README の手順を clone から試し、最後まで動いた。そのあとで Nginx が一度起動しなかったので、直し方を設計書と README に書いた（#31） |
 | #33 のあとの確認 | README の手順を clone から試し、最後まで動いた（`.env.example` の `XDEBUG_MODE=coverage` がコンテナに届き、テストは Xdebug で 99.7%）。① SC-01〜23 の 23 件、④ API-01〜15 の 15 件を流し直し、すべて「満たす」（「#33 のあとの確認」） |
-| テスト | 243 passed（567 assertions）、カバレッジ 99.7%。#33 のあとに Xdebug で測り直し、PCOV で測ったときと同じだった |
+| #35 のあとの確認 | テスト用 DB を SQLite のメモリ上の DB にした（D35）。キーワード検索を変えたので、SC-13 と API-03 を流し直し、どちらも「満たす」（「#35 のあとの確認」） |
+| テスト | 238 passed（557 assertions）、カバレッジ 99.7%（Xdebug）。#35 でテスト用 DB を SQLite にし、記号のキーワード検索のテスト 5 件を消した |
 | 整形（Pint） | passed |
 
 ---
@@ -189,11 +190,11 @@
 
 ### テスト（`sail artisan test --coverage`）
 
-- 測り方: Xdebug（D22）。#33（PR #34）で PCOV から変えた。`.env` に `XDEBUG_MODE=coverage` を足して `sail down` → `sail up -d` したあとで、main（`7ff5cc5`）で実行した。
-- 結果: **243 passed（567 assertions）**、16.53 秒。失敗・スキップなし。終了コード 0。
-- カバレッジ: **Total 99.7%**（testing.md の目標は「70% 超」）。PCOV で測った #28 の受け入れのとき（24.80 秒、99.7%）と同じ。
-- テストは DB `testing` を使う（`phpunit.xml`）。テストのあとも開発用 DB の件数は変わっていない（users 1 / categories 5 / tags 5 / contacts 20 / contact_tag 42）。
-- 出力は `uat-shots/issue-33/test-coverage.txt`。PCOV で測ったときの出力は `uat-shots/acceptance-28/test-coverage.txt`。
+- 測り方: Xdebug（D22）。#33（PR #34）で PCOV から変えた。`.env` に `XDEBUG_MODE=coverage` を足して `sail down` → `sail up -d` したあとで、#35 のマージのあとの main（`d001324`）で実行した。
+- 結果: **238 passed（557 assertions）**、17.94 秒。失敗・スキップなし。終了コード 0。#35 で記号のキーワード検索のテスト 5 件（10 assertions）を消したので、#33 のあと（243 passed、567 assertions）より 5 件少ない。
+- カバレッジ: **Total 99.7%**（testing.md の目標は「70% 超」）。#33 のあと（Xdebug、243 件）や、PCOV で測った #28 の受け入れのとき（99.7%）と同じ。
+- テストは SQLite のメモリ上の DB を使う（`phpunit.xml`。D35）。`DB_HOST` を存在しないホストにして `artisan test` を流しても 238 件通るので、MySQL には接続していない。テストのあとも開発用 DB の件数は変わっていない（users 1 / categories 5 / tags 5 / contacts 20 / contact_tag 42）。
+- 出力は `uat-shots/issue-35/test-coverage-main.txt`。#33 のあとの出力は `uat-shots/issue-33/test-coverage.txt`、PCOV で測ったときの出力は `uat-shots/acceptance-28/test-coverage.txt`。
 - 100% でないファイル（1つ。前回と同じ）:
 
 | ファイル | カバレッジ | 通らない所 | 理由 |
@@ -211,7 +212,7 @@ Xdebug で測っていることの確かめ（`development.md` の「カバレ�
 
 ### 整形（Pint）
 
-- `sail bin pint --test`（#33 のあと、main の `7ff5cc5` で）: passed、終了コード 0。
+- `sail bin pint --test`（#35 のあと、main の `d001324` で）: passed、終了コード 0。
 
 ---
 
@@ -244,7 +245,7 @@ PR #30 のマージのあとで、`development.md` の「提出前の確認」�
 | 確認項目 | 実際に確かめた値 | 判定 |
 |---|---|---|
 | `sail bin pint --test` が通る | PASS（111 files）、終了コード 0 | 満たす |
-| `sail artisan test --coverage` がすべて通り、カバレッジが出る（Xdebug。D22） | 243 passed（567 assertions）、Total 99.7%（「テストと整形」） | 満たす |
+| `sail artisan test --coverage` がすべて通り、カバレッジが出る（Xdebug。D22） | 238 passed（557 assertions）、Total 99.7%（「テストと整形」） | 満たす |
 | `curl -sI http://localhost/` の `Server` が `nginx`（D2） | `Server: nginx/1.30.9` | 満たす |
 | テーブル定義が `database.md` と一致 | `Schema::getColumns`・`getIndexes`・`getForeignKeys` で5つのテーブルを見た。型・NOT NULL・UNIQUE（`users.email`、`tags.name`、`contact_tag` の `contact_id` と `tag_id` の組）・外部キー（3つとも ON DELETE CASCADE）が一致。マイグレーションは categories → contacts → tags → contact_tag の順 | 満たす |
 | ER 図を README とスプレッドシートに貼った | README の Mermaid は `database.md` と同じ。スプレッドシートには、ユーザーが貼付済み | 満たす |
@@ -284,6 +285,7 @@ README の環境構築手順を、clone から順に実行した。今の環境�
 - D2 の理由から、PHP-FPM 案を採らなかった説明を消した（`d42a6ce`）。「`sail-8.2/app` が残っていると動かない」は、イメージ名を変えれば避けられる話で、正確でなかったため。
 - `development.md` の「Nginx」に、Nginx が起動しないときの直し方を足した（`f5ce068`）。
 - D22 を見直し、カバレッジを PCOV ではなく Xdebug で測ることにした（`3bbaf58`、`eface9e`）。実装は #33（PR #34、`7ff5cc5`）。`compose.yaml` で `.env` の `XDEBUG_MODE` を読むようにし、`docker/php/pcov.ini` で PCOV を止め、`.env.example` に `XDEBUG_MODE=coverage` を足した。
+- テスト用 DB を SQLite のメモリ上の DB にし（D35）、キーワード検索で `%`・`_`・`\` をエスケープしないことにした（D8 の見直し。`540dab1`、`ea205be`）。実装は #35（PR #36、`d001324`）。
 
 ---
 
@@ -388,23 +390,38 @@ GitHub の main（`7ff5cc5`）を、別の名前のフォルダー（`fl-clone-c
 
 ---
 
+## #35 のあとの確認
+
+#35（PR #36）では、テスト用 DB を SQLite のメモリ上の DB にし（D35）、キーワード検索で `%`・`_`・`\` をエスケープしないようにした（D8）。アプリで変わったのはキーワード検索（`Contact::scopeSearch()`）だけなので、それを使う SC-13 と API-03 だけを流し直した。証拠は `uat-shots/issue-35/`。
+
+| ID | 期待する結果 | 実際に確かめた値 | 判定 | 証拠 |
+|---|---|---|---|---|
+| SC-13 | 絞り込まれる。ページを移っても条件が残り、リセットで最初の一覧に戻る | キーワード「山本」→ 3件（id 19, 5, 4）。男性 → 6件（id 14, 3, 12, 9, 1, 19）。種類「その他」→ id 4 の1件。2026-11-14 → 3件（id 2, 11, 4）。4つ同時（山本・その他・その他・2026-11-14）→ id 4 の1件。どれも DB で引いた結果と一致。「example」＋女性 →「Showing 1 to 7 of 8 results」、Next で `?keyword=example&gender=2&page=2`「Showing 8 to 8 of 8 results」（id 7、女性）、入力欄に条件が残る。リセット → `/admin`「Showing 1 to 7 of 20 results」、入力欄は空 | 満たす | SC-13a〜h |
+| API-03 | その1件が入り、どの件も4つの条件に合う | `keyword=佐々木&gender=2&category_id=4&date=2026-12-09` → 200、id 15 の1件だけ（`Server: nginx/1.30.9`）。空白で区切った `佐々木 example` も id 15 の1件 | 満たす | api/API-03-body.json, api/API-03b-two-words.json |
+
+- 記号を含むキーワードは、開発用の MySQL で `Contact::search()` を呼んで確かめた（読み取りだけ）。`%` → 20 件（全件）、`_` → 20 件、`\` → 0 件、`h%o` → 4 件、`ha_ako` → 1 件。`%`・`_` は D8 のとおりワイルドカードとして働く。
+- データは作っていない。確認の前後で件数は同じ（users 1 / categories 5 / tags 5 / contacts 20 / contact_tag 42）。
+
+---
+
 ## 引き渡しの状態
 
 | 項目 | 状態 |
 |---|---|
-| ブランチ | 作業用のブランチ（`chore/28-acceptance`、`feature/31-readme-nginx-note`、`feature/33-xdebug-coverage` など）は、マージのあとでローカルからも GitHub からも消した。残っているのは `main` だけ |
-| main | `7ff5cc5`（PR #34 のマージ）のあとに、この報告書のテストの節（`0dcc313`）と「#33 のあとの確認」を main に直接コミットした。この報告書は PR #30（`a497917`）でマージし、そのあとの追記はすべて main に直接コミットした |
+| ブランチ | 作業用のブランチ（`chore/28-acceptance`、`feature/31-readme-nginx-note`、`feature/33-xdebug-coverage`、`feature/35-sqlite-test-names` など）は、マージのあとでローカルからも GitHub からも消した。残っているのは `main` だけ |
+| main | `d001324`（PR #36 のマージ）のあとに、この報告書のテストの節と「#35 のあとの確認」を main に直接コミットした。この報告書は PR #30（`a497917`）でマージし、そのあとの追記はすべて main に直接コミットした |
 | 作業ツリー | この更新を書く前の時点で変更なし |
 | コンテナ | nginx（ポート 80）・laravel.test（5173）・mysql・phpmyadmin が起動中。#33 で `sail down` → `sail up -d` し、全部作り直した。clone からの確認のあいだは止め、そのあと `sail up -d` で戻した。laravel.test は `XDEBUG_MODE=coverage` で、PCOV は止めてある。`http://localhost` は 200、`Server: nginx/1.30.9` |
-| Vite | 開発サーバー（ポート 5173）は作業の前から止まっていた。UAT のあいだだけ起動し、止めた。clone から試したときに clone 側で起動した Vite も止めた。`public/hot` はないので、画面は `public/build` のビルド済み資産を読む（ビルドは 12/5 21:57 で、`resources/` の最後の変更 12/5 17:34 より新しい）。#33 のあとの確認でも、UAT のあいだだけ起動して止め、clone 側の Vite も止めた。 |
+| Vite | 開発サーバー（ポート 5173）は作業の前から止まっていた。UAT のあいだだけ起動し、止めた。clone から試したときに clone 側で起動した Vite も止めた。`public/hot` はないので、画面は `public/build` のビルド済み資産を読む（ビルドは 12/5 21:57 で、`resources/` の最後の変更 12/5 17:34 より新しい）。#33 のあとの確認でも、UAT のあいだだけ起動して止め、clone 側の Vite も止めた。#35 のあとの確認（SC-13）でも、UAT のあいだだけ起動して止めた。 |
 | DB | シーダー直後と同じ件数: users 1（`test@example.com`）/ categories 5 / tags 5 / contacts 20 / contact_tag 42。personal_access_tokens 0 |
-| 証拠 | `uat-shots/acceptance-28/` にスクリーンショット 50 枚、CSV 2 つ、Nginx の確認（`nginx-checks.txt`）、テストの出力（`test-coverage.txt`）。`api/` に API の応答 24 ファイル（判定の一覧、01〜19、回数制限、20〜22 の CASCADE）。`extra/` に追加の確認の 5 ファイル。`uat-shots/clone-check/` に、README の手順を clone から試したときのスクリーンショット 3 枚。`uat-shots/issue-33/` に、#33 のあとのテストの出力（`test-coverage.txt`）、Xdebug の確かめ（`xdebug-checks.txt`）、Pint の出力（`pint.txt`）。あわせて `uat-shots/issue-33/` の `clone-check/` に clone からの確認（スクリーンショット 4 枚とテストの出力）、`screens/` に ① のスクリーンショット 49 枚と CSV 2 つ、`api/` に ④ の応答 19 ファイルと判定の一覧。`.gitignore` 済みで、リポジトリには入らない |
+| 証拠 | `uat-shots/acceptance-28/` にスクリーンショット 50 枚、CSV 2 つ、Nginx の確認（`nginx-checks.txt`）、テストの出力（`test-coverage.txt`）。`api/` に API の応答 24 ファイル（判定の一覧、01〜19、回数制限、20〜22 の CASCADE）。`extra/` に追加の確認の 5 ファイル。`uat-shots/clone-check/` に、README の手順を clone から試したときのスクリーンショット 3 枚。`uat-shots/issue-33/` に、#33 のあとのテストの出力（`test-coverage.txt`）、Xdebug の確かめ（`xdebug-checks.txt`）、Pint の出力（`pint.txt`）。あわせて `uat-shots/issue-33/` の `clone-check/` に clone からの確認（スクリーンショット 4 枚とテストの出力）、`screens/` に ① のスクリーンショット 49 枚と CSV 2 つ、`api/` に ④ の応答 19 ファイルと判定の一覧。`uat-shots/issue-35/` に、SC-13 のスクリーンショット 8 枚、API-03 の応答（`api/`）、テストの出力（`test-coverage.txt`、`test-coverage-main.txt`）。`.gitignore` 済みで、リポジトリには入らない |
 
 ### 確かめていないこと
 
 - API の 500 は、`APP_DEBUG=true`（今の開発環境）の形だけを Nginx を通して確かめた。`false` のときの形（`{"message": "Server Error"}` だけ）は、`.env` を変える必要があるので確かめていない（D22）。前回（#7）に、アプリの中で `app.debug` を切り替えて確かめた結果はある。
 - 前回の報告にある、SC-05 で手元のブラウザで一度入力が残らなかった原因は、特定できていないまま（設計書のとおり、残るかはブラウザ次第。D4）。
 - `.env`・`.env.example` は読んでいない（D22）。#33 で足した行（`.env.example` は空行と `XDEBUG_MODE=coverage`）は、ユーザーの答えと `git diff --numstat`（2行増え、0行減り）で確かめた。
+- #35 のあとは、SC-13 と API-03 だけを流し直した。ほかの SC・API は、アプリで変わったのがキーワード検索だけなので流し直していない。確かめるには、`acceptance` スキルで ①・④ をやり直す。
 - README の手順のうち、イメージのビルド（`sail-8.2/app` がない PC での最初の `sail up -d`）は試していない（ユーザーの判断）。
 - 提出前の確認で Nginx が一度起動しなかった原因（「見つかったことと対応」）。直し方は README に書いた。
 - ブラウザは Google Chrome だけで確かめた（Playwright で動かす Chrome と、ユーザーの Windows の Chrome）。Firefox・Safari などは、手元にないので確かめていない。
